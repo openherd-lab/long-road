@@ -138,6 +138,19 @@ fn needle(in: Lit, pw: mat2x3<f32>, pt: mat2x2<f32>, found: vec3<f32>) -> Needle
     return out;
 }
 
+/// How much of a tuft is there `up` from its foot, 0 to 1, at `along` in its photograph. With one sample
+/// a pixel nothing can fade, and a foot that does ends in a straight line above the ground: there
+/// each strand comes out of the ground by itself, one a little higher than the next.
+fn rooted(up: f32, along: f32) -> f32 {
+    @if(FOUR_SAMPLES) { return smoothstep(0.0, 0.22, up) * 0.75 + 0.25; }
+    @else {
+        let strand = along * 210.0 + sin(along * 97.0) * 2.0;
+        let own = fract(sin(floor(strand) * 12.9898) * 43758.547);
+        let tooth = abs(fract(strand) * 2.0 - 1.0);
+        return smoothstep(-0.02, 0.02, up - (0.1 + own * own) * tooth * 0.34);
+    }
+}
+
 @fragment
 fn fragment(in: Lit) -> Leaf {
     let leaf = form.leaf;
@@ -158,10 +171,12 @@ fn fragment(in: Lit) -> Leaf {
     var a = photo_.a;
     if (leaf.w > 0.5) { a *= 1.0 + max(0.5 * log2(max(wide, 1e-6)), 0.0) * 0.03; }
     // Grass comes out of the ground softly, not from a cut edge.
-    if (leaf.w > 0.5) { a *= smoothstep(0.0, 0.22, (0.585 - in.uv.y) / 0.58) * 0.75 + 0.25; }
+    if (leaf.w > 0.5) { a *= rooted((0.585 - in.uv.y) / 0.58, in.uv.x); }
     let edge = max(fwidth(a), 0.0001);
     if (in.uv.x > -0.5) {
         base = photo_.rgb;
+        // Little light gets down between the strands. Where the foot fades, that's the ground's part.
+        @if(!FOUR_SAMPLES) { if (leaf.w > 0.5) { base *= 0.45 + 0.55 * smoothstep(0.0, 0.5, (0.585 - in.uv.y) / 0.58); } }
         alpha = leafy(a, 0.42, 1.0 / edge, select(lod, 0.0, leaf.w > 0.5), 1.6);
     } else {
         base = barked(in.normal, in.world.y, bx, by);
