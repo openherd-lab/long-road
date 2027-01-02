@@ -1,0 +1,6 @@
+build afarall1
+h2000 at=2000&quality=normal&try=beside&cam=3.5,1.6,-4,-60,0
+b700 at=700&quality=normal
+b2960low at=2960&quality=low
+t850 place=track&car=racer&at=850&quality=normal
+s900 place=side&at=900&quality=normal
