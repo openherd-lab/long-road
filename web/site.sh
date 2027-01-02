@@ -14,7 +14,8 @@ sed "s#'./beside/'#'../beside/'#" dist/beside-list.js >site/files/beside-list.js
 grep -q "'../beside/'" site/files/beside-list.js
 # So does the page; the counts are the speed check's, and may differ for the same game.
 rm -f site/files/index.html site/files/counts.json
-build=$(cat site/files/* | shasum | cut -c1-12)
+# Folders too, such as the map's.
+build=$(find site/files -type f | LC_ALL=C sort | xargs cat | shasum | cut -c1-12)
 mv site/files "site/$build"
 sed "s#^<head>\$#<head><base href=\"./$build/\">#" dist/index.html >site/index.html
 grep -q "<base href=\"./$build/\">" site/index.html
