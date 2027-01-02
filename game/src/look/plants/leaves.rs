@@ -158,7 +158,7 @@ pub struct Model {
 }
 
 /// The shortest piece of a trunk, as a share of the tree.
-const TRUNK: f32 = 0.04;
+const TRUNK: f32 = 0.03;
 
 /// Leaves and wood in one mesh; wood has no place in the photograph, so its uv is below 0.
 pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {

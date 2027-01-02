@@ -60,7 +60,7 @@ pub fn words(
         // For a few seconds where you stopped on the way, until you've done it once. The start
         // has words of its own.
         // A race is no place for a walk.
-        let stopped = !crate::track::asked()
+        let stopped = !crate::track::is_alone()
             && drive.way != road::Way::Lap
             && drive.s > 60.0
             && (1.5..7.5).contains(&walk.stood)

@@ -1,5 +1,6 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
-import long_detour::look::light::{dull, through, SUN, exposed, horizon, noise, hash, night, cloud, left, lightning, windows};
+import long_detour::look::light::{dull, dull_turned, through, SUN, exposed, horizon, noise, hash, night, cloud, left, lightning, windows};
+import long_detour::look::sums::{power, power3};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -65,7 +66,7 @@ fn falling(d: vec3<f32>) -> vec3<f32> {
 
 /// The sky without a storm: the photograph's evening, then stars, moon and northern lights.
 fn fair_sky(d: vec3<f32>, elev: f32, az: f32) -> vec3<f32> {
-    let t = 1.0 - pow(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
+    let t = 1.0 - power(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
     let v = textureSampleLevel(photo, photo_sampler, vec2<f32>(az / 6.2831853 + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb;
     let u = min(v, vec3<f32>(0.985));
     var c = u / (1.0 - u);
@@ -118,9 +119,10 @@ const HELD: vec2<f32> = vec2<f32>(0.42, 3.2);
 /// it's lost in the rain.
 fn overcast(d: vec3<f32>) -> vec3<f32> {
     let elev = asin(clamp(d.y, -1.0, 1.0));
-    let t = 1.0 - pow(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
-    let v = textureSampleLevel(dull_photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / TURN + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb;
-    return mix(HELD.x * pow(vec3<f32>(HELD.y / HELD.x), v), horizon(d), exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
+    let t = 1.0 - power(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
+    let across = fract((atan2(d.x, -d.z) + dull_turned()) / TURN + 0.5);
+    let v = textureSampleLevel(dull_photo, photo_sampler, vec2<f32>(across, clamp(t, 0.001, 0.999)), 0.0).rgb;
+    return mix(HELD.x * power3(vec3<f32>(HELD.y / HELD.x), v), horizon(d), exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
 }
 
 /// Clouds as they're seen, measured in seven views beside Project Endurance: darker ones, and brighter gaps
@@ -128,7 +130,7 @@ fn overcast(d: vec3<f32>) -> vec3<f32> {
 fn parted(c: vec3<f32>, up: f32) -> vec3<f32> {
     let middle = mix(0.42, 1.21, smoothstep(0.25, 0.70, up));
     let bright = clamp(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) / middle, 0.4, 3.0);
-    return c * pow(bright, 0.58 * smoothstep(0.0, 0.10, up));
+    return c * power(bright, 0.58 * smoothstep(0.0, 0.10, up));
 }
 
 @fragment

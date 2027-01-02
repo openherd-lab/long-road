@@ -184,7 +184,7 @@ fn keep_near(
         keep
     });
     // Where it starts, everything stands there at once; later there's time, 900 m of it.
-    let hurry = there.is_empty();
+    let hurry = there.is_empty() && !drive.is_gone(&road);
     for index in wanted {
         if there.iter().any(|t| t.0 == index) {
             continue;

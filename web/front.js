@@ -2,10 +2,10 @@
 // page, over the game's own picture. The game asks in every frame where the player is
 // (game/src/front.rs): in the title the car waits and the camera glides round it, and on the way
 // everything stands still. What's behind each entry is in `screens.js`.
-import { cameBack, goThere } from './cars.js';
+import { cameBack, elsewhere, goThere } from './cars.js';
 import { moves } from './moves.js';
 import { make } from './parts.js';
-import { onTrack } from './quality.js';
+import { oneWorld } from './quality.js';
 import { SCREENS } from './screens.js';
 import { afoot, key, photographs } from './touch.js';
 
@@ -45,7 +45,8 @@ const entry = (name, onclick) => {
   return button;
 };
 const go = entry('Drive', () => drive());
-entry(onTrack ? 'The long road' : 'Race track', goThere);
+const other = entry(elsewhere(), () => { goThere(); drive(); });
+other.hidden = !oneWorld;
 const entries = new Map(SCREENS.map(({ id, name }) => [id, entry(name, () => show(id))]));
 for (const { id, name } of SCREENS) make(page(id, name), 'h2', { textContent: name });
 const foot = make(front, 'footer');
@@ -80,6 +81,7 @@ function show(id, from = open) {
   if (fill && !next.does) next.does = fill(next.element) ?? {};
   for (const [other, { element }] of pages) element.hidden = other !== id;
   open = id;
+  other.textContent = elsewhere();
   front.dataset.page = id || 'list';
   fresh = true;
   next.element.scrollTop = 0;

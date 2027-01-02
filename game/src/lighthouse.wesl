@@ -2,6 +2,7 @@
 // water (y: how high the lamp hangs over it), 4 a lit window. uv: along 0 to 1, and across -1 to 1.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_functions, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
 import long_detour::look::light::{exposed, haze, night, cloud, PI};
+import long_detour::look::sums::power;
 
 /// Seconds for a whole turn. The clock starts anew every hour, so this must go into 3600.
 const TURN: f32 = 24.0;
@@ -26,7 +27,7 @@ fn beam(half_: f32) -> vec3<f32> {
 fn seen(lamp: vec3<f32>, eye: vec3<f32>) -> f32 {
     let to = normalize(eye - lamp);
     let near = abs(dot(to.xz, beam(0.0).xz));
-    return 0.22 + 0.78 * pow(near, 9.0);
+    return 0.22 + 0.78 * power(near, 9.0);
 }
 
 @vertex

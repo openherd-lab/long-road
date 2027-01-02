@@ -66,13 +66,19 @@ fn alone(mut drive: ResMut<Drive>, mut others: ResMut<Others>) {
     }
 }
 
-/// Whether it's the race track that's played. It stays so until the page starts anew.
+/// Whether the game began on the race track. It stays so until the page starts anew.
 pub fn asked() -> bool {
     static ASKED: OnceLock<bool> = OnceLock::new();
     *ASKED.get_or_init(|| place() == "track")
 }
 
-/// The road the game begins on, where all of them are there: `?place=side` is the side road.
+/// Whether there's only the track, and no long road beside it: `?place=track&try=alone`.
+pub fn is_alone() -> bool {
+    static ALONE: OnceLock<bool> = OnceLock::new();
+    *ALONE.get_or_init(|| asked() && crate::look::leaves_out("alone"))
+}
+
+/// The road the game begins on: `?place=side` is the side road.
 pub fn starts_on() -> Way {
     match place().as_str() {
         "track" => Way::Lap,

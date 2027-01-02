@@ -10,6 +10,7 @@ use crate::{
     drive::{Drive, DriveSet},
     early::Early,
     quality::{Has, Quality},
+    world::TheRoad,
 };
 use bevy::{
     anti_alias::fxaa::Fxaa,
@@ -19,6 +20,7 @@ use bevy::{
         visibility::{NoFrustumCulling, RenderLayers},
     },
     core_pipeline::{core_3d::OnePass, tonemapping::Tonemapping},
+    diagnostic::FrameCount,
     light::{
         CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
         NotShadowCaster, NotShadowReceiver, ShadowFilteringMethod,
@@ -59,7 +61,12 @@ impl Plugin for SkyPlugin {
             .add_systems(Update, open_eyes.run_if(|early: Early| early.second()))
             .add_systems(
                 PostUpdate,
-                follow_camera.before(TransformSystems::Propagate),
+                (
+                    follow_camera.before(TransformSystems::Propagate),
+                    ready_shafts
+                        .after(TransformSystems::Propagate)
+                        .run_if(|frame: Res<FrameCount>| frame.0 <= WARMS),
+                ),
             );
     }
 }
@@ -120,7 +127,7 @@ fn dress_camera(
     mut commands: Commands,
     camera: Single<(Entity, &mut Camera), With<MainCamera>>,
     mut images: ResMut<Assets<Image>>,
-    (quality, drive): (Res<Quality>, Res<Drive>),
+    (quality, drive, road): (Res<Quality>, Res<Drive>, Res<TheRoad>),
 ) {
     let (camera, mut eye) = camera.into_inner();
     eye.is_active = false;
@@ -128,7 +135,7 @@ fn dress_camera(
     grading.global.exposure = 0.0;
     grading.global.post_saturation = 1.08;
 
-    let skies = skies::skies(&mut images);
+    let skies = skies::skies(&mut images, road.sky_turned());
     commands.entity(camera).insert((
         Hdr,
         // Or the picture would go to memory and back between what's solid and what's see-through.
@@ -200,6 +207,34 @@ fn leave_out(mut camera: EntityCommands) {
     }
     if super::leaves_out("fxaa") {
         camera.insert(Fxaa::default());
+    }
+}
+
+/// So many frames the sun's shafts are drawn whether it's in view or not, and too faint to see.
+const WARMS: u32 = 8;
+
+/// The engine asks for the shafts' shaders only when the sun first comes near the view. They take the
+/// whole picture and hand it on, so until they were compiled it was black, in the middle of a drive.
+/// Here that's done behind the loading page.
+fn ready_shafts(
+    frame: Res<FrameCount>,
+    camera: Single<(&mut LightShafts, &GlobalTransform), With<MainCamera>>,
+    mut strong: Local<Option<f32>>,
+) {
+    const FAINT: f32 = 1e-6;
+    let (mut shafts, eye) = camera.into_inner();
+    if frame.0 < WARMS {
+        if shafts.intensity != FAINT {
+            *strong = Some(shafts.intensity);
+        }
+        shafts.direction_to_light = eye.forward().into();
+        shafts.intensity = FAINT;
+    } else if let Some(strong) = strong.take() {
+        shafts.direction_to_light = sun_direction();
+        // Unless the weather has changed it since.
+        if shafts.intensity == FAINT {
+            shafts.intensity = strong;
+        }
     }
 }
 
