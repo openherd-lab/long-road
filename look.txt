@@ -1,0 +1,6 @@
+build meadow1
+m2450 at=2450&quality=normal&cam=7,1.7,0,60,2
+m2000 at=2000&quality=normal
+m2000low at=2000&quality=low
+rain at=2450&light=storm&quality=normal
+night at=2000&light=night&quality=normal
