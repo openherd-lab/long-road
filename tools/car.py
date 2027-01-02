@@ -2,7 +2,8 @@
 """Turns an artist's car (a .glb) into game/assets/car/*.bin: a few meshes, one for each of our
 materials, in the car's own frame, with the shade the artist painted in kept in each corner.
 
-    python3 tools/car.py CarConcept.glb game/assets/car/concept.bin
+    python3 tools/car.py CarConcept.glb RAW.bin
+    python3 tools/car_steps.py RAW.bin game/assets/car/concept.bin
 
 Needs numpy, scipy, Pillow and fast-simplification. What goes where is in MADE_OF, and the format is in car_body/model.rs."""
 import io, json, struct

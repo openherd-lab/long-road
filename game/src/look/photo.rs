@@ -1,6 +1,10 @@
 //! Photographs from `assets/`, unpacked, with the smaller copies (mips) that keep them calm far away.
 
 pub mod later;
+mod opened;
+
+pub use opened::unpack;
+use opened::{Kind, Opened, small, unpack_small};
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -10,34 +14,6 @@ use bevy::{
         Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
     },
 };
-
-/// Width, height and RGBA. In the browser most are unpacked already, beside the game: then `webp` is only
-/// the picture's name, and it's given once (`web/beside.js`).
-pub fn unpack(webp: &[u8]) -> (u32, u32, Vec<u8>) {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(name) = webp.strip_prefix(b"picture:") {
-        return given(std::str::from_utf8(name).expect("a name"));
-    }
-    unpack::unpack(webp)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn given(name: &str) -> (u32, u32, Vec<u8>) {
-    use wasm_bindgen::prelude::*;
-    #[wasm_bindgen]
-    extern "C" {
-        #[wasm_bindgen(js_name = longDetourPicture)]
-        fn picture(name: &str) -> Vec<u8>;
-    }
-    let mut data = picture(name);
-    // Whoever asks again gets the file.
-    if data.starts_with(b"RIFF") {
-        return unpack::unpack(&data);
-    }
-    let sizes = data.split_off(data.len() - 8);
-    let size = |i: usize| u32::from_le_bytes([sizes[i], sizes[i + 1], sizes[i + 2], sizes[i + 3]]);
-    (size(0), size(4), data)
-}
 
 pub(super) fn sampler(repeat: bool, sharp: u16) -> ImageSampler {
     let mode = if repeat {
@@ -101,16 +77,27 @@ fn soft_noise(size: u32) -> Vec<u8> {
     data
 }
 
+/// All sizes down to one texel.
+fn every(w: u32, h: u32) -> u32 {
+    w.max(h).ilog2() + 1
+}
+
 /// Several pictures of one size, behind each other in one texture. With `noise`, the last layer is
 /// soft noise for the shaders to look up.
 pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
+    piled(webps, Kind::solid(srgb), noise)
+}
+
+fn piled(webps: &[&[u8]], kind: Kind, noise: bool) -> Image {
+    if let Some(room) = promised(webps, kind, every, noise) {
+        return stacked(room);
+    }
     let mut data = Vec::new();
     let (mut w, mut h, mut levels) = (0, 0, 0);
     for webp in webps {
-        let (iw, ih, pixels) = unpack(webp);
-        (w, h) = (iw, ih);
-        levels = w.max(h).ilog2() + 1;
-        let pixels = unpack::with_mips(w, h, pixels, srgb, levels);
+        let pixels;
+        (w, h, pixels) = unpack_small(webp, kind, every);
+        levels = every(w, h);
         if data.is_empty() {
             data = pixels;
             data.reserve_exact(data.len() * (webps.len() - 1 + usize::from(noise)));
@@ -119,22 +106,55 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
         }
     }
     if noise {
-        data.extend(unpack::with_mips(w, h, soft_noise(w), srgb, levels));
+        data.extend(small(Opened::plain(w, h, soft_noise(w)), kind, levels));
     }
     let count = webps.len() as u32 + u32::from(noise);
-    stacked(image(w, h, count, data, srgb, levels))
+    stacked(image(w, h, count, data, kind, levels))
 }
 
 /// Only a colour each, behind each other, where `layers` belong that aren't there yet.
 pub fn blank(colours: &[[u8; 4]], srgb: bool) -> Image {
-    stacked(image(1, 1, colours.len() as u32, colours.concat(), srgb, 1))
+    stacked(image(
+        1,
+        1,
+        colours.len() as u32,
+        colours.concat(),
+        Kind::whole(srgb),
+        1,
+    ))
 }
 
 /// Room for `layers` that come one by one: see `later`.
-fn empty(size: u32, many: u32, srgb: bool) -> Image {
-    let mut image = image(size, size, many, Vec::new(), srgb, size.ilog2() + 1);
+fn empty(size: u32, many: u32, kind: Kind) -> Image {
+    let mut image = image(size, size, many, Vec::new(), kind, size.ilog2() + 1);
     image.data = None;
     stacked(image)
+}
+
+/// Room for pictures, all of one size, that the page puts on the graphics card itself once its helpers have
+/// unpacked them: `web/late.js`, which knows by the label what belongs here. None if it can't: always so
+/// outside the browser. With `noise` the last layer is that.
+fn promised(
+    webps: &[&[u8]],
+    kind: Kind,
+    levels: impl Fn(u32, u32) -> u32,
+    noise: bool,
+) -> Option<Image> {
+    let names = opened::names(webps)?;
+    let (w, h) = opened::coming(&names, kind)?;
+    let (many, levels) = (names.len() as u32 + u32::from(noise), levels(w, h));
+    let mut image = image(w, h, many, Vec::new(), kind, levels);
+    image.data = None;
+    let label = format!("late:{}:{}", kind.number(), names.join("|"));
+    if noise {
+        opened::extra(
+            &label,
+            &small(Opened::plain(w, h, soft_noise(w)), kind, levels),
+        );
+    }
+    // There are some dozens in a game, and each is made once.
+    image.texture_descriptor.label = Some(label.leak());
+    Some(image)
 }
 
 fn stacked(mut image: Image) -> Image {
@@ -148,7 +168,12 @@ fn stacked(mut image: Image) -> Image {
 
 /// One picture that repeats. Its small copies keep as much leaf above the `cut` as it has itself.
 pub fn leafy(webp: &[u8], cut: f32) -> Image {
-    let mut image = layers(&[webp], true, false);
+    let kind = if cut > 0.0 {
+        Kind::whole(true)
+    } else {
+        Kind::solid(true)
+    };
+    let mut image = piled(&[webp], kind, false);
     let (w, h) = (image.width(), image.height());
     let levels = image.texture_descriptor.mip_level_count;
     if cut > 0.0
@@ -237,13 +262,12 @@ fn stretch(counts: &[usize; 256], cut: f32, wanted: f32) -> f32 {
 
 /// Several pictures side by side.
 pub fn atlas(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
-    let (w, h, data) = unpack(webp);
+    let (w, h, mut data) = unpack_small(webp, Kind::whole(true), |w, h| tiles.levels(w, h));
     let levels = tiles.levels(w, h);
-    let mut data = unpack::with_mips(w, h, data, true, levels);
     if tiles.cut > 0.0 {
         tiles.keep_leaves(w, h, levels, &mut data);
     }
-    let mut image = image(w, h, 1, data, true, levels);
+    let mut image = image(w, h, 1, data, Kind::whole(true), levels);
     image.sampler = sampler(false, 1);
     (image, Vec2::new(w as f32, h as f32))
 }
@@ -256,7 +280,7 @@ pub fn outline(atlas: &Image) -> Image {
     let (from, many) = (4 * w * h, half_w * half_h);
     let alpha = atlas.data.iter().flatten().skip(from as usize + 3);
     let data = alpha.step_by(4).take(many as usize).copied().collect();
-    let mut outline = image(half_w, half_h, 1, data, false, 1);
+    let mut outline = image(half_w, half_h, 1, data, Kind::whole(false), 1);
     outline.texture_descriptor.format = TextureFormat::R8Unorm;
     outline.sampler = sampler(false, 1);
     outline
@@ -264,32 +288,22 @@ pub fn outline(atlas: &Image) -> Image {
 
 /// One picture that repeats, on its own: `layers` makes stacks.
 pub fn repeating(webp: &[u8]) -> Image {
-    let (w, h, data) = unpack(webp);
-    let levels = w.max(h).ilog2() + 1;
-    let mut image = image(
-        w,
-        h,
-        1,
-        unpack::with_mips(w, h, data, true, levels),
-        true,
-        levels,
-    );
+    let kind = Kind::solid(true);
+    let mut image = promised(&[webp], kind, every, false).unwrap_or_else(|| {
+        let (w, h, data) = unpack_small(webp, kind, every);
+        image(w, h, 1, data, kind, every(w, h))
+    });
     image.sampler = sampler(true, 2);
     image
 }
 
 /// The same for what isn't colour.
 pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
-    let (w, h, data) = unpack(webp);
-    let levels = tiles.levels(w, h);
-    let mut image = image(
-        w,
-        h,
-        1,
-        unpack::with_mips(w, h, data, false, levels),
-        false,
-        levels,
-    );
+    let (kind, levels) = (Kind::whole(false), |w, h| tiles.levels(w, h));
+    let mut image = promised(&[webp], kind, levels, false).unwrap_or_else(|| {
+        let (w, h, data) = unpack_small(webp, kind, levels);
+        image(w, h, 1, data, kind, levels(w, h))
+    });
     image.sampler = sampler(false, 1);
     image
 }
@@ -297,10 +311,12 @@ pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
 /// The picture wrapped around a model. Its parts lie close together on it, so the smallest copies,
 /// where they'd run into each other, are left out.
 pub fn sheet(webp: &[u8], srgb: bool) -> Image {
-    let (w, h, data) = unpack(webp);
-    let levels = w.min(h).ilog2() - 4;
-    let data = unpack::with_mips(w, h, data, srgb, levels);
-    let mut image = image(w, h, 1, data, srgb, levels);
+    let levels = |w: u32, h: u32| w.min(h).ilog2() - 4;
+    let kind = Kind::solid(srgb);
+    let mut image = promised(&[webp], kind, levels, false).unwrap_or_else(|| {
+        let (w, h, data) = unpack_small(webp, kind, levels);
+        image(w, h, 1, data, kind, levels(w, h))
+    });
     image.sampler = sampler(false, slanted());
     image
 }
@@ -308,7 +324,7 @@ pub fn sheet(webp: &[u8], srgb: bool) -> Image {
 /// One picture as it is.
 pub fn plain(webp: &[u8]) -> Image {
     let (w, h, data) = unpack(webp);
-    let mut image = image(w, h, 1, data, true, 1);
+    let mut image = image(w, h, 1, data, Kind::whole(true), 1);
     image.sampler = sampler(false, 1);
     image
 }
@@ -316,12 +332,12 @@ pub fn plain(webp: &[u8]) -> Image {
 /// One picture whose numbers aren't colours: they come as they are, not as light.
 pub fn untinted(webp: &[u8]) -> Image {
     let (w, h, data) = unpack(webp);
-    let mut image = image(w, h, 1, data, false, 1);
+    let mut image = image(w, h, 1, data, Kind::whole(false), 1);
     image.sampler = sampler(false, 1);
     image
 }
 
-fn image(w: u32, h: u32, layers: u32, data: Vec<u8>, srgb: bool, levels: u32) -> Image {
+fn image(w: u32, h: u32, layers: u32, data: Vec<u8>, kind: Kind, levels: u32) -> Image {
     let mut image = Image::new_uninit(
         Extent3d {
             width: w,
@@ -329,10 +345,11 @@ fn image(w: u32, h: u32, layers: u32, data: Vec<u8>, srgb: bool, levels: u32) ->
             depth_or_array_layers: layers,
         },
         TextureDimension::D2,
-        if srgb {
-            TextureFormat::Rgba8UnormSrgb
-        } else {
-            TextureFormat::Rgba8Unorm
+        match (kind.srgb, kind.squeezed) {
+            (true, true) => TextureFormat::Bc7RgbaUnormSrgb,
+            (false, true) => TextureFormat::Bc7RgbaUnorm,
+            (true, false) => TextureFormat::Rgba8UnormSrgb,
+            (false, false) => TextureFormat::Rgba8Unorm,
         },
         RenderAssetUsages::RENDER_WORLD,
     );

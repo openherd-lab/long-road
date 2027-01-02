@@ -10,6 +10,18 @@ const MOST = 4;
  */
 const PATIENCE = 8000;
 
+/**
+ * Which smaller copies the game wants of a picture, by its name: 1 as of colours, 2 as of other numbers, which
+ * are slopes, depths and how rough something is, 0 for none. If it's wrong, the game makes them itself.
+ * 4 more, and they're squeezed to a quarter: the colours of what's solid, where the graphics card reads that.
+ */
+export const copies = (name, squeezes = false) => {
+  if (/sky\.webp$/.test(name)) return 0;
+  if (/([_-]n|_orm|-deep)\.webp$/.test(name)) return 2;
+  const leaves = /^(verge|plants)\/|^scans\/(fern|shrub)/.test(name) && !/-bark\.webp$/.test(name);
+  return squeezes && !leaves ? 5 : 1;
+};
+
 // What each helper does. It gets the program first, and then one picture after the other. Told to rest,
 // it lets go of the program and its memory.
 function help() {
@@ -37,10 +49,23 @@ function help() {
   };
 }
 
+/** The same on the page itself, for when no helper could. */
+export const here = program => async (webp, copies) => {
+  const { exports } = await WebAssembly.instantiate(await program);
+  exports._initialize?.();
+  const at = exports.unpack_room(webp.length);
+  new Uint8Array(exports.memory.buffer, at, webp.length).set(webp);
+  const from = exports.unpack_it(copies);
+  return new Uint8Array(exports.memory.buffer, from, exports.unpack_size()).slice();
+};
+
+/** What only the graphics card needs to see: all but leaves, whose small copies the game mends, and skies. */
+export const onlyCard = name => [2, 5].includes(copies(name, true));
+
 /**
  * Helpers for `program`, the promise of a WebAssembly.Module. `unpack(webp)` promises the picture, with
- * its width and height behind it, or null where that isn't possible: then the game does it. With
- * `copies` the smaller ones are there too: 1 for colours, 2 for other numbers.
+ * its width, its height and `copies` behind it, or null where that isn't possible: then the game does it. With
+ * `copies` the smaller ones are there too: 1 for colours, 2 for other numbers, as above.
  */
 export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.hardwareConcurrency ?? 2) - 1)), patience = PATIENCE) {
   const waiting = [];
@@ -56,9 +81,9 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
   };
   const code = URL.createObjectURL(new Blob([`(${help})()`], { type: 'text/javascript' }));
   const all = Array.from({ length: many }, () => new Worker(code));
-  // The largest first, or it would be the last one, and everybody waits for it.
+  // What the game's first frame needs, then the largest, or it would be the last one, and everybody waits for it.
   function next() {
-    waiting.sort((a, b) => b.webp.length - a.webp.length);
+    waiting.sort((a, b) => a.hasTime - b.hasTime || b.webp.length - a.webp.length);
     while (free.length && waiting.length) {
       const [worker, one] = [free.pop(), waiting.shift()];
       busy.set(worker, one);
@@ -94,9 +119,9 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
     next();
   }).catch(end);
   return {
-    unpack: (webp, copies = 0) => new Promise(done => {
+    unpack: (webp, copies = 0, hasTime = false) => new Promise(done => {
       if (ended) return done(null);
-      waiting.push({ webp, copies, done });
+      waiting.push({ webp, copies, hasTime, done });
       next();
       if (!silence) heard();
     }),
