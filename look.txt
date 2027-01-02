@@ -1,0 +1,5 @@
+build replay1
+woods D 0.7 place=side&at=900&car=ironvale&try=world
+open A 0.7 place=side&at=1750&car=howl&try=world
+long D 0.7 at=300&car=racer
+track D 0.9 place=track&at=800&car=racer
