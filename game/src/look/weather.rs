@@ -1,7 +1,7 @@
 //! What the light is like, and how our shaders learn of it.
 
 use super::{mirror::Mirror, plants::Branches, skies::Skies, sky::UNIT};
-use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken};
+use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken, world::TheRoad};
 use bevy::{
     ecs::system::SystemParamItem,
     mesh::MeshVertexBufferLayoutRef,
@@ -203,11 +203,11 @@ fn send(
         Query<(&SpotLight, &GlobalTransform)>,
         Single<&GlobalTransform, With<MainCamera>>,
     ),
-    (drive, lake, (tree, mirror), branches): (
+    (drive, lake, (tree, mirror), (branches, road)): (
         Res<Drive>,
         Res<Stirred>,
         (Res<Shaken>, Res<Mirror>),
-        Res<Branches>,
+        (Res<Branches>, Res<TheRoad>),
     ),
     mut without: Local<Option<[bool; 2]>>,
 ) {
@@ -245,6 +245,7 @@ fn send(
         numbers[CAR + 20..CAR + 24].copy_from_slice(&plane.numbers());
     }
     numbers[CAR + 24] = dull;
+    numbers[CAR + 25] = road.sky_turned();
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
     queue.write_buffer(&live.0, 0, &bytes);
 }

@@ -32,6 +32,8 @@ fn night() -> f32 { return weather.night; }
 fn cloud() -> f32 { return weather.cloud; }
 /// 0 clouds of a storm in the evening, 1 thin even ones at midday: `Weather::dull`.
 fn dull() -> f32 { return weather.day.x; }
+/// How far that sky is turned, radians round Y: `TheRoad::sky_turned`.
+fn dull_turned() -> f32 { return weather.day.y; }
 /// How much more light comes through those.
 fn through() -> f32 { return 1.0 + 3.0 * dull(); }
 /// What stands under such clouds gets more light than they seem to have: as bright as that they'd be white

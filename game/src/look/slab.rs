@@ -75,7 +75,8 @@ impl Site<'_, '_, '_> {
         let piece = self.piece(sheet, x, z);
         let land = MeshMaterial3d(self.skins.land.clone());
         let mut land = self.commands.spawn((piece, land, NotShadowCaster));
-        if x > 0.0 {
+        // Further out the hills begin, which one does see.
+        if x > 0.0 && x < WIDE * 0.5 {
             land.insert(Beyond);
         }
         land.id()
