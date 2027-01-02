@@ -4,6 +4,8 @@ Within 30 m of the eye every blade of grass stands by itself; beyond that photog
 
 **A tuft goes down as a whole** (by mighty-raven-66) when the car is over any part of it, and it thins out with distance as a whole. Each of its corners did that by itself before, and a tuft half under a wreck was cut from corner to corner, as if with a ruler. Its foot and width are in its normal (`mow.rs`), `pressed` in `look/crown.wesl` does the rest.
 
+**On `low` each strand has a foot of its own** (by mighty-raven-66). With four samples a pixel a tuft fades where it meets the ground. With one nothing can fade, and each tuft ended in a straight line just above the earth, like a pane of glass. Now one strand begins a little higher than the next (`rooted` in `look/plants.wesl`), and is darker down there, as deep grass is.
+
 **Blades** (`game/src/look/blades.rs`, `blades/tile.rs`, `blades.wesl`). Tiles of 2 by 2 m lie round the eye, and all of them have the same six meshes, one for each distance. What makes one place different from another is worked out in the vertex shader, from the ground under each blade: how tall it is, how dry, how much sun gets there. So nothing has to be made or sent while driving except the soil below.
 
 - **Tufts.** Two blades in three belong to a tuft and lean outward from its middle. Tufts have a size and a colour of their own.
