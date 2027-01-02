@@ -126,7 +126,10 @@ fn from_the_seat(at: vec3<f32>, i: u32) -> f32 {
 }
 
 @fragment
-fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+fn fragment(drawn: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    var in = drawn;
+    // One pixel without a direction has light that's no number.
+    if (!(dot(in.world_normal, in.world_normal) > 1e-6)) { in.world_normal = vec3<f32>(0.0, 1.0, 0.0); }
     var v: VertexOutput;
     v.position = in.position;
     v.world_position = in.world_position;
@@ -246,12 +249,15 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     if (strain > 1.1) {
         // Where a piece has broken off: the torn edge of the carbon, and behind it the dark.
         let fibre = 1.0 - smoothstep(1.1, 1.6, strain);
-        pbr.material.base_color = vec4<f32>(vec3<f32>(0.012 + 0.05 * fibre), 1.0);
+        // Behind a steel wing it's sheet with a thin coat of the car's paint, and the road's dirt.
+        let coat = 0.5 * pbr.material.base_color.rgb + vec3<f32>(0.115, 0.110, 0.102);
+        let sheet = coat * (0.55 + 0.9 * blots(in.on.xyz * 7.0));
+        pbr.material.base_color = vec4<f32>(mix(vec3<f32>(0.012), sheet, steel) + 0.05 * fibre, 1.0);
         pbr.material.emissive = vec4<f32>(0.0);
         pbr.material.perceptual_roughness = 0.9;
         pbr.material.metallic = 0.0;
         pbr.material.clearcoat = 0.0;
-        pbr.specular_occlusion = 0.2;
+        pbr.specular_occlusion = mix(0.2, 0.8, steel);
     }
     pbr.diffuse_occlusion *= in.more;
     let glow = pbr.material.emissive.rgb;

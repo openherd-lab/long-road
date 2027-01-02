@@ -140,7 +140,11 @@ test('while you drive, the graphics card meets one of the mirror\'s shaders, and
 
 test('what hands on the whole picture is never left out of it', async () => {
   const before = given.length;
-  const [shafts] = ask('light_shafts_composite_pipeline');
-  assert.deepEqual(shafts, { whole: 'light_shafts_composite_pipeline' });
+  const make = (label, more) => device.createRenderPipeline({ label, vertex: { buffers: [] }, ...more });
+  assert.deepEqual(make('finish'), { whole: 'finish' });
+  assert.deepEqual(device.createRenderPipeline({ label: 'fxaa', vertex: {} }), { whole: 'fxaa' });
   assert.equal(given.length, before);
+  // A tree has corners, the sky a depth, and the glow is laid over the picture: those may come a little later.
+  const glow = [{ blend: {} }, { format: 'rg11b10ufloat' }].map(target => make('glow', { fragment: { targets: [target] } }));
+  for (const one of [...glow, make('tree', { vertex: { buffers: [{}] } }), make('sky', { depthStencil: {} })]) assert.ok(!one.whole);
 });

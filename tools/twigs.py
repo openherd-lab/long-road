@@ -44,6 +44,16 @@ def company(P,I):
         if not lone.any(): return I
         I=I.reshape(-1,6)[~lone].ravel()
 
+def joined(P,I,wood,reach):
+    """The triangles without sprays that hang in the air: those further than `reach` from any wood and from every
+    spray that is joined to it. The wood counts all along, not only at its corners."""
+    c=P[I.reshape(-1,6)[:,[0,1,2,5]]];held=np.zeros(len(c),bool);new=wood
+    while len(new):
+        loose=np.flatnonzero(~held)
+        if not len(loose): break
+        near=np.linalg.norm(c[loose][:,:,None]-new[None,None],axis=3).min((1,2))<reach;held[loose[near]]=True;new=c[loose[near]].reshape(-1,3)
+    return I.reshape(-1,6)[held].ravel()
+
 def ring(at,along):
     """Which way the three sides of a twig look that goes `along`."""
     u=np.cross(along,[0,1,0] if abs(along[1])<.9*np.linalg.norm(along) else [1,0,0]);u/=np.linalg.norm(u);v=np.cross(along,u)/np.linalg.norm(along)
