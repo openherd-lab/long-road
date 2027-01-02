@@ -1,54 +1,30 @@
-// Takes the pictures a list asks for, with a real graphics card: see "Without a graphics card of your
-// own" in docs/speed.md. .github/workflows/look.yml runs it on a Mac at GitHub.
-// node web/look.mjs DIST LIST OUT
-// A line of the list is a name and what stands behind the ? in the address. `before` on a line of its
-// own takes each a second time with the shaders as built, and `build NAME` is for the workflow.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+// On my own branch only: what squeezed pictures do to the start, with the screen's frame limit, as visitors have it.
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { open, serve, wait } from './browser.mjs';
 import { FLAGS, source } from './virtual-mac.mjs';
-
-const [dist, list, out] = process.argv.slice(2);
-if (!out) throw new Error('node web/look.mjs DIST LIST OUT');
-const lines = (await readFile(list, 'utf8')).split('\n').map(line => line.trim());
-const asked = lines.filter(line => line && !/^(#|build |before$)/.test(line)).map(line => {
-  const [, name, query] = line.match(/^([\w-]+)\s+\??(\S+)$/) ?? [];
-  if (!name) throw new Error(`Not a name and an address: ${line}`);
-  return { name, query };
-});
-const views = asked.flatMap(({ name, query }) => [
-  { name, query: `looks=looks/&${query}` },
-  ...lines.includes('before') ? [{ name: `${name}-before`, query }] : [],
-]);
-
+const [dist, , out] = process.argv.slice(2);
 await mkdir(out, { recursive: true });
 const site = await serve(resolve(dist));
-const browser = await open(1280, 720, { card: true, more: FLAGS });
-await browser.call('Page.addScriptToEvaluateOnNewDocument', { source });
-// A shader that doesn't compile, for one, is only heard of here.
-await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `
-  const ask = GPUAdapter.prototype.requestDevice;
-  GPUAdapter.prototype.requestDevice = async function (...a) {
-    const device = await ask.apply(this, a);
-    device.addEventListener('uncapturederror', ({ error }) => console.error(error.message.slice(0, 600)));
-    return device;
-  };` });
-let missing = 0;
-for (const { name, query } of views) {
-  const began = Date.now();
-  // Five seconds after the start, or at the `still=` asked for, the game stands still: what moves is at the same place each time.
-  await browser.call('Page.navigate', { url: `${site.address}?scale=1${/quality=/.test(query) ? '' : '&quality=high'}&${query}${/still=/.test(query) ? '' : '&still=5'}` });
+const rec = `(() => { const long = window.long_ = []; const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = f => raf(t => { const a = performance.now(); f(t); long.push([a, performance.now() - a]); });
+  window.sent_ = [0, 0, 0]; const w = GPUQueue.prototype.writeTexture;
+  GPUQueue.prototype.writeTexture = function (...a) { const t = performance.now(); w.apply(this, a); sent_[0] += performance.now() - t; sent_[1] += a[1].byteLength ?? 0; sent_[2]++; }; })();`;
+const all = []; const from = Date.now(); const order = ['now', 'late-whole', 'late-squeezed']; const tries = { now: 'unsqueezed,nolate', 'late-whole': 'unsqueezed', 'late-squeezed': 'nothing' };
+for (let r = 0; r < 8; r++) for (const place of ['road', 'track']) for (let k = 0; k < 3; k++) {
+  if (Date.now() - from > 10.5 * 60e3) continue;
+  const who = order[(k + r) % 3];
+  const browser = await open(1280, 720, { card: true, more: FLAGS });
+  for (const text of [rec, source]) await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: text });
+  await browser.call('Page.navigate', { url: `${site.address}?scale=1&quality=normal&auto&${place === 'track' ? 'place=track&car=racer&' : ''}try=${tries[who]}` });
   await wait(1);
-  const late = wait(90).then(() => false);
-  if (!await Promise.race([browser.started(), late])) {
-    console.error(`${name}: the game did not start`);
-    missing++;
-    continue;
-  }
-  await wait(8);
-  await writeFile(join(out, `${name}.png`), await browser.page());
-  console.log(`${name}, after ${((Date.now() - began) / 1000).toFixed(0)} s`);
+  await Promise.race([browser.started(), wait(80)]);
+  const shows = await browser.evaluate('performance.now()');
+  await wait(5);
+  const got = JSON.parse(await browser.evaluate(`(() => { const first = long_.reduce((a, b) => b[1] > a[1] ? b : a); return JSON.stringify({ bc: longDetourSqueezes(), sent: sent_, first: first[0], took: first[1], stops: long_.slice(1).map((x, i) => [long_[i][0], x[0] - long_[i][0]]).filter(g => g[1] > 150) }); })()`));
+  all.push({ place, who, r, ...got, shows, stops: got.stops.filter(g => g[0] + g[1] > shows).map(g => [+((g[0] - shows) / 1e3).toFixed(1), Math.round(g[1])]) });
+  await writeFile(join(out, 'stops.json'), JSON.stringify(all));
+  if (r === 0) await writeFile(join(out, `${place}-${who}.png`), Buffer.from((await browser.call('Page.captureScreenshot')).data, 'base64'));
+  await browser.close();
 }
-await browser.close();
-site.stop();
-process.exit(missing ? 1 : 0);
+site.stop(); process.exit(0);
