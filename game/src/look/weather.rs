@@ -203,12 +203,8 @@ fn send(
         Query<(&SpotLight, &GlobalTransform)>,
         Single<&GlobalTransform, With<MainCamera>>,
     ),
-    (drive, lake, (tree, mirror), (branches, road)): (
-        Res<Drive>,
-        Res<Stirred>,
-        (Res<Shaken>, Res<Mirror>),
-        (Res<Branches>, Res<TheRoad>),
-    ),
+    (drive, lake, road): (Res<Drive>, Res<Stirred>, Res<TheRoad>),
+    (tree, mirror, branches): (Res<Shaken>, Res<Mirror>, Res<Branches>),
     mut without: Local<Option<[bool; 2]>>,
 ) {
     let [no_cloud, dry] =
