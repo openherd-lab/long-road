@@ -3,6 +3,7 @@
 // position: which side, and two random numbers. uv: which corner; beyond 2 it's the light on the road.
 import bevy_pbr::render::{forward_io::Vertex, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
 import long_detour::look::light::{exposed, hash};
+import long_detour::look::sums::squared;
 
 struct Flames {
     /// How the car moves, m/s.
@@ -116,7 +117,7 @@ fn clouds(p: vec2<f32>) -> f32 {
 fn fragment(in: Puff) -> @location(0) vec4<f32> {
     let far = length(in.uv);
     if (in.road > 0.5) {
-        let soft = pow(max(1.0 - far, 0.0), 2.0);
+        let soft = squared(max(1.0 - far, 0.0));
         return vec4<f32>(exposed(mix(vec3<f32>(1.0, 0.36, 0.09), vec3<f32>(0.34, 0.30, 1.0), in.blue) * soft * in.strength * 0.55), 0.0);
     }
     // Noise eats into it, the more the older it is, and runs along it.

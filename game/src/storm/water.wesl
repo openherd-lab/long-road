@@ -3,6 +3,7 @@
 // position: its own random numbers, 0 to 1. uv: which corner. uv.x beyond 2 is spray.
 import bevy_pbr::render::{forward_io::Vertex, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
 import long_detour::look::light::{exposed, sky_light, hazed, hash, night, lamps, weather, SUN, sun_light};
+import long_detour::look::sums::power;
 
 struct Water {
     /// How the car moves, m/s; how much rain, 0 to 1.
@@ -90,7 +91,7 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     // Not in the driver's eyes, and not on the car's back: there it would lie as a grey patch.
     let clear = clamp((distance(at, view.world_position) - 0.6) / 1.2, 0.0, 1.0);
     let left = smoothstep(0.10, 0.35, dot(axle - at, along));
-    let fade = smoothstep(0.0, 0.04, age) * pow(1.0 - age, 2.2) * left * clear;
+    let fade = smoothstep(0.0, 0.04, age) * power(1.0 - age, 2.2) * left * clear;
     // On a road that's only damp there are fewer, not fainter: each costs as much to paint. They're
     // large, so half of them do.
     let some = step(fract(seed.x * 13.7 + seed.y * 91.0), wheel.w * 0.55);
@@ -148,7 +149,7 @@ fn vertex(v: Vertex) -> Drop {
     let own = lit + mix(vec3<f32>(0.16, 0.015, 0.02), vec3<f32>(0.060, 0.005, 0.003), dark) * behind;
     // Fine drops send most of the light on the way it was going: towards the sun they glow.
     let towards = max(dot(normalize(world - view.world_position), SUN), 0.0);
-    let glow = select(0.0, 0.03 + 0.22 * pow(towards, 6.0), sprays);
+    let glow = select(0.0, 0.03 + 0.22 * power(towards, 6.0), sprays);
     out.light = exposed(hazed(select(0.62, 0.40, sprays) * sky_light(vec3<f32>(0.0, 1.0, 0.0)) + own + sun_light() * glow / 1.6, world));
     // Too faint to see: not drawn at all.
     if (p.strength < select(0.01, 0.004, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }

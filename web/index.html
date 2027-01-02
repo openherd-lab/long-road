@@ -58,6 +58,11 @@
   <p>Part of the game didn't arrive, though it was asked for several times. What's here is kept, so the next try has less to load.</p>
   <p><button type="button">Try again</button></p>
 </template>
+<template id="lost-card">
+  <h2>The graphics card let go of the game</h2>
+  <p>That happens when its driver is updated or starts anew, or when the computer wakes from sleep. Your best miles and your map are kept.</p>
+  <p><button type="button">Load it again</button></p>
+</template>
 <script src="./words.js"></script>
 <script src="./sound.js"></script>
 <script src="./keep.js"></script>
@@ -69,10 +74,21 @@ const loading = document.getElementById('loading');
 const message = document.getElementById('message');
 const bar = document.getElementById('bar');
 const road = document.getElementById('name').style;
+// Whether the graphics card is gone. Then the page says so, and nothing else any more.
+let lost = false;
+const say = text => { if (!lost) message.textContent = text; };
 const fail = text => {
   loading.classList.remove('done');
   message.textContent = text;
   bar.hidden = true;
+};
+/** The same with a button, which loads the page anew. */
+const offer = template => {
+  fail('');
+  message.append(document.getElementById(template).content);
+  const button = message.querySelector('button');
+  button.onclick = () => location.reload();
+  return button;
 };
 const canvas = document.getElementById('game');
 canvas.addEventListener('contextmenu', event => event.preventDefault());
@@ -100,6 +116,14 @@ if (!window.isSecureContext) {
   try {
     // Only when asked for, and before the game, to hear all it does.
     const asked = new URLSearchParams(location.search);
+    const { whenLost } = await import('./lost.js');
+    whenLost(() => {
+      lost = true;
+      // Over the menu too, and nothing plays on behind it.
+      loading.style.zIndex = 6;
+      window.longDetourSilence();
+      offer('lost-card').focus();
+    });
     await import('./reuse.js');
     if (asked.has('looks')) window.looks = await (await import('./looks.js')).read(asked.get('looks'));
     const pipelines = !asked.has('plain') && await import('./pipelines.js');
@@ -111,7 +135,7 @@ if (!window.isSecureContext) {
       import('./front.js'), import('./game.js'), fetchGame(share => {
         bar.value = share;
         road.setProperty('--share', share);
-        if (share >= 1) message.textContent = 'Starting';
+        if (share >= 1) say('Starting');
       }),
     ]);
     try {
@@ -120,12 +144,14 @@ if (!window.isSecureContext) {
       if (!isControlFlow(error)) throw error;
     }
     if (pipelines) {
-      message.textContent = 'Getting the picture ready';
+      say('Getting the picture ready');
       // Nobody knows how long the driver takes: without a value the bar just moves.
       bar.removeAttribute('value');
       await pipelines.settled();
     }
     requestAnimationFrame(() => requestAnimationFrame(() => {
+      // Then its message stays.
+      if (lost) return;
       loading.classList.add('done');
       road.setProperty('--share', 1);
       front.ready();
@@ -137,10 +163,10 @@ if (!window.isSecureContext) {
     console.error(error);
     // Parts of the page itself are fetched too, and then it's the browser that says so.
     const { gaveUp } = await import('./again.js').catch(() => ({ gaveUp: () => true }));
-    if (gaveUp() || /dynamically imported module|importing a module script/i.test(error.message)) {
-      fail('');
-      message.append(document.getElementById('broken-off').content);
-      message.querySelector('button').onclick = () => location.reload();
+    if (lost) {
+      // The page says so already.
+    } else if (gaveUp() || /dynamically imported module|importing a module script/i.test(error.message)) {
+      offer('broken-off');
     } else {
       fail(`It could not start: ${error.message ?? error}`);
     }

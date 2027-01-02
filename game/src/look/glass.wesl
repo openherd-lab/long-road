@@ -10,6 +10,7 @@ import bevy_pbr::render::{
 import long_detour::look::around::skyline;
 import long_detour::look::surroundings::{is_seen, seen};
 import long_detour::look::bent::{bend, bent, hurt, moved};
+import long_detour::look::sums::power;
 
 /// How far, in metres, the end of a car goes in before its big window cracks, and how much further
 /// until it's all white. A door gives less, and its window is of the kind that crumbles.
@@ -203,10 +204,7 @@ fn drops(p: vec2<f32>, since: f32, pixel: f32) -> vec2<f32> {
 }
 
 @fragment
-fn fragment(drawn: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
-    var in = drawn;
-    // As in bent_car.wesl: one pixel without a direction makes the whole picture black.
-    if (!(dot(in.world_normal, in.world_normal) > 1e-6)) { in.world_normal = vec3<f32>(0.0, 1.0, 0.0); }
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     let kind = round(in.color.w / 10.0);
     let on = in.color.xy;
     let p = on - vec2<f32>(in.color.w - kind * 10.0, 0.0);
@@ -251,14 +249,14 @@ fn fragment(drawn: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragm
     }
     if (is_front) {
         // Seen from the side it's a mirror, and what's behind it fades.
-        let mirrors = pow(1.0 - max(dot(pbr.N, pbr.V), 0.0), 3.0);
+        let mirrors = power(1.0 - max(dot(pbr.N, pbr.V), 0.0), 3.0);
         pbr.material.base_color.a = mix(pbr.material.base_color.a, 1.0, 0.85 * mirrors);
     }
     var out: FragmentOutput;
     out.color = apply_pbr_lighting(pbr);
     if (is_front) {
         // What it mirrors doesn't fade with how clear the glass is.
-        let mirrors = 0.04 + 0.96 * pow(1.0 - max(dot(pbr.N, pbr.V), 0.0), 5.0);
+        let mirrors = 0.04 + 0.96 * power(1.0 - max(dot(pbr.N, pbr.V), 0.0), 5.0);
         out.color = vec4<f32>(out.color.rgb + there.rgb * mirrors / max(out.color.a, 0.1), out.color.a);
     }
     out.color = main_pass_post_lighting_processing(pbr, out.color);
