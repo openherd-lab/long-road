@@ -1,5 +1,12 @@
-start place=track&car=racer&at=10
-jump at=300&jump=lap,2300
-back jump=long,300&place=track&at=1000
-fork place=side&at=150
-long at=1200
+s10 place=track&car=racer&at=10
+s10x place=track&car=racer&at=10&try=allhidden
+s200 place=track&car=racer&at=200
+s200x place=track&car=racer&at=200&try=allhidden
+s330 place=track&car=racer&at=330
+s330x place=track&car=racer&at=330&try=allhidden
+s4850 place=track&car=racer&at=4850
+s4850x place=track&car=racer&at=4850&try=allhidden
+yard place=side&at=1740
+yardx place=side&at=1740&try=allhidden
+high place=track&car=racer&at=10&weather=0,0,0,0
+highx place=track&car=racer&at=10&weather=0,0,0,0&try=allhidden
