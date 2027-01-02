@@ -164,7 +164,7 @@ fn grown_up(p: Vec2, out: f32, by: impl Fn(u32) -> f32) -> (Tree, f32) {
     // One kind, as a planted wood has it: a dark wall. Birches of two shapes, and a few firs, in patches.
     let firs = patches(p + 400.0, 90.0);
     let species = match by(6) {
-        x if x < (firs - 0.7) * 1.5 => {
+        x if x < (firs - 0.5) * 1.3 => {
             if by(7) < 0.7 {
                 Tree::BareFir
             } else {
@@ -177,9 +177,9 @@ fn grown_up(p: Vec2, out: f32, by: impl Fn(u32) -> f32) -> (Tree, f32) {
     // Behind they're thin and lower: one that looked over the others would hang in the sky, its trunk too
     // thin to be seen from afar.
     // In front they go up and down by groups, as the ground is better here and worse there: all of one
-    // height, their tops are a row of lumps.
+    // height, their tops are a row of lumps. And each by itself, or a row of them is a hedge.
     let tall = if out < DEEP {
-        0.98 + 0.34 * patches(p + 2100.0, 38.0) + 0.06 * by(11)
+        0.84 + 0.34 * patches(p + 2100.0, 38.0) + 0.30 * by(11)
     } else {
         0.92
     };
