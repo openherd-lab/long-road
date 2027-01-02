@@ -1,0 +1,5 @@
+build farmeadow1
+h2000 at=2000&quality=normal&try=beside&cam=3.5,1.6,-4,-60,0
+h2000low at=2000&quality=low&try=beside&cam=3.5,1.6,-4,-60,0
+h2000b at=2000&quality=normal&try=beside&cam=0,1.6,0,40,0
+h1750 at=1750&quality=normal&try=beside&cam=0,1.6,0,-40,0
