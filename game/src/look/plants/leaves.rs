@@ -269,11 +269,16 @@ mod tests {
     /// From the ground into its crown there's wood at every height, also from far off.
     #[test]
     fn a_distant_trunk_has_no_gap() {
-        let trees: [(&str, &[u8], f32); 3] = [
+        let trees: [(&str, &[u8], f32); 4] = [
             (
                 "pine",
                 include_bytes!("../../../assets/plants/pine.bin"),
                 14.0,
+            ),
+            (
+                "pine2",
+                include_bytes!("../../../assets/plants/pine2.bin"),
+                11.0,
             ),
             (
                 "birch",

@@ -2,7 +2,7 @@
 
 use super::lap::LAPS;
 use super::{
-    BUSH, FIR, Garden, Nursery, OAK, PINE, Plant, ROCK, YOUNG,
+    BUSH, FIR, Garden, Nursery, OAK, OLD_PINE, PINE, Plant, ROCK, YOUNG,
     leaves::{CARD, Sheet},
     mow::GRASS,
 };
@@ -208,7 +208,10 @@ impl<'a> Plot<'a> {
                         } else {
                             [0, 1, 1, 2]
                         };
-                        self.tree(PINE + firs[which], i, prop, p, (sun, lie), light);
+                        // In the open every other pine is an old, broad one. In a wood they grow slender.
+                        let broad = which == 0 && light > 0.5 && prop.variety < 0.125;
+                        let species = if broad { OLD_PINE } else { PINE + firs[which] };
+                        self.tree(species, i, prop, p, (sun, lie), light);
                         if side > EDGE {
                             self.under(i, prop, p, (sun, lie));
                         }
