@@ -124,6 +124,19 @@ impl Shape {
         }
     }
 
+    /// Makes room for `many` more like this one.
+    pub fn reserve(&mut self, piece: &Self, many: usize) {
+        let more = piece.places.len() * many;
+        self.places.reserve(more);
+        self.normals.reserve(more);
+        self.paints.reserve(more);
+        self.stuffs.reserve(more);
+        self.uvs.reserve(more);
+        self.opens.reserve(more);
+        self.smalls.reserve(more);
+        self.corners.reserve(piece.corners.len() * many);
+    }
+
     /// Puts `piece` beside the road: its z = 0 at `s`, its x = 0 as many metres to the right of the
     /// middle as `lateral` says for its z, and its x pointing away from the road. Long pieces follow
     /// the bend.
