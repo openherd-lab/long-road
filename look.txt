@@ -1,0 +1,8 @@
+build airy9
+t300 place=track&car=racer&at=300&quality=high
+t850 place=track&car=racer&at=850&quality=high
+t1700 place=track&car=racer&at=1700&quality=high
+t2400 place=track&car=racer&at=2400&quality=high
+t3000 place=track&car=racer&at=3000&quality=high
+side place=side&try=world&at=800&quality=high
+low place=track&car=racer&at=3000&quality=low
