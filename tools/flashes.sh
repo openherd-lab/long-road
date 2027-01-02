@@ -26,9 +26,8 @@ drives() {
     echo "crash --at 760 --speed 24 --slide yes --frames 150"
     echo "hazard --at 3700 --crash car --after 8 --orbit 20,10,5 --frames 150"
     echo "bonnet --at 3700 --speed 24 --view bonnet --frames 300"
-    echo "seat --at 3700 --speed 24 --view seat --frames 300"
     # Into a car in the storm: lamps break, glass cracks, sparks fly, and the car may spin.
-    echo "storm-crash --at 3700 --crash car --view seat --frames 210"
+    echo "storm-crash --at 3700 --crash car --view bonnet --frames 210"
     echo "rail --at 300 --crash rail --frames 210"
     echo "lake --at 0 --crash lake --frames 240"
     # The same tree again in slow motion: the picture jumps to the roadside and back.

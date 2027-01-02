@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 FONT = "/usr/share/fonts/truetype/liberation/LiberationSansNarrow-Bold.ttf"
 WHITE = (240, 237, 228)
 # What they show: the most, a number each, a stroke each, what the numbers are divided by, where the needle points
-# at nothing and at the most (radians to the right of upwards, as in seat.rs), and what's written below.
+# at nothing and at the most (radians to the right of upwards), and what's written below.
 SPEED = (240, 40, 10, 1, (-1.867, 1.856), "km/h")
 TURNS = (8000, 1000, 250, 1000, (-1.826, 2.238), "x1000")
 # On the model's picture they're mirrored, and turned by so much, degrees.

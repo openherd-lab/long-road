@@ -6,7 +6,7 @@ mod passes;
 
 use super::{Weather, sun_direction};
 use crate::{
-    camera::{CameraSet, Fixed, MainCamera, View},
+    camera::{CameraSet, MainCamera},
     car_body::WheelOf,
     drive::Drive,
     quality::Quality,
@@ -139,14 +139,13 @@ fn develop(
 }
 
 fn follow(
-    camera: Single<(&Camera, &GlobalTransform, Has<Fixed>, &mut Picture)>,
-    view: Res<View>,
+    camera: Single<(&Camera, &GlobalTransform, &mut Picture)>,
     (drive, weather, storm, time): (Res<Drive>, Res<Weather>, Res<Storm>, Res<Time>),
     wheels: Query<(&WheelOf, &Transform)>,
     mut last: Local<Option<(DMat4, Vec3)>>,
     mut ground: Local<Option<f32>>,
 ) {
-    let (camera, eye, elsewhere, mut picture) = camera.into_inner();
+    let (camera, eye, mut picture) = camera.into_inner();
     let lens = camera.clip_from_view();
     // In twice the digits: far along the road a metre and a hair are hard to tell apart.
     let clip_from_world = lens.as_dmat4() * eye.to_matrix().as_dmat4().inverse();
@@ -157,9 +156,7 @@ fn follow(
         .filter(|(_, there)| there.distance(here) < 8.0)
         .map_or(clip_from_world, |(before, _)| before);
     let mut goal = goal(clip_from_world, eye, last.map_or(here, |(_, there)| there));
-    // Inside the car nothing flies at us: the rain is on its own windows.
-    let inside = *view == View::Seat && !elsewhere;
-    let airflow = if inside { 0.0 } else { drive.car.speed() };
+    let airflow = drive.car.speed();
     goal.w = drops(storm.rain, airflow);
     *last = Some((clip_from_world, here));
 

@@ -1,10 +1,7 @@
 //! The dashboard, with its dials, its radio and the column the steering wheel is on.
 
 use super::{PLASTIC, STEEL, ball, smooth};
-use crate::{
-    car_body::shape::{Shape, hex, plastic, round, rubber, steel},
-    lettering::{glyph, text_width},
-};
+use crate::car_body::shape::{Shape, hex, plastic, round, rubber, steel};
 use bevy::prelude::*;
 use std::f32::consts::{PI, TAU};
 
@@ -26,9 +23,9 @@ const RADIO: Vec3 = Vec3::new(0.0, 0.782, FACE + 0.006);
 /// Where the dashboard faces you, and how high that face is.
 const FACE: f32 = -0.262;
 
-/// Which way a needle points when it shows `share` of its dial: radians to the right of up.
-pub fn points(share: f32) -> f32 {
-    SWEEP * (share.clamp(0.0, 1.0) - 0.5)
+/// Which way a dial shows `share` of its most: radians to the right of up.
+fn points(share: f32) -> f32 {
+    SWEEP * (share - 0.5)
 }
 
 fn round_about(turn: f32, r: f32) -> Vec3 {
@@ -309,73 +306,6 @@ fn stroke(s: &mut Shape, path: &[Vec3], half: f32) {
             (if r == 0 { a } else { b }) + side * (2.0 * c as f32 - 1.0)
         });
     }
-}
-
-/// Letters around `at`, `size` high.
-fn write(s: &mut Shape, text: &str, at: Vec3, size: f32) {
-    let mut pen = -text_width(text) / 2.0;
-    for letter in text.chars() {
-        let (wide, strokes) = glyph(letter);
-        for line in strokes {
-            let line: Vec<Vec3> = line
-                .iter()
-                .map(|p| at + Vec3::new(pen + p.0, 0.5 - p.1, 0.0) * size)
-                .collect();
-            stroke(s, &line, size * 0.06);
-        }
-        pen += wide + crate::lettering::GAP;
-    }
-}
-
-/// The strokes and figures on all dials. They glow a little.
-pub fn scales() -> Shape {
-    let mut s = Shape::default();
-    for (i, (x, most)) in DIALS.into_iter().enumerate() {
-        let at = Vec3::new(x, DIAL_Y, DIAL_Z + 0.001);
-        // Every 20 km/h and every 1,000 turns, with one stroke between.
-        let (step, each, shown) = [(20.0, 2, 1.0), (1000.0, 1, 1000.0)][i];
-        let steps = (most / step) as usize;
-        for k in 0..=2 * steps {
-            let turn = points(k as f32 / (2 * steps) as f32);
-            let whole = k % 2 == 0;
-            let from = if whole { 0.038 } else { 0.0415 };
-            let line = [at + round_about(turn, from), at + round_about(turn, 0.0455)];
-            stroke(&mut s, &line, if whole { 0.0006 } else { 0.0004 });
-            if whole && (k / 2) % each == 0 {
-                let number = format!("{}", (k / 2) as f32 * step / shown);
-                write(&mut s, &number, at + round_about(turn, 0.0305), 0.0068);
-            }
-        }
-        write(&mut s, ["KM/H", "X1000"][i], at - Vec3::Y * 0.017, 0.0042);
-    }
-    for (x, [low, high, name]) in SMALL {
-        let at = Vec3::new(x, SMALL_Y - 0.006, FACE + 0.006);
-        for k in 0..=4 {
-            let turn = 1.0 - k as f32 / 2.0;
-            let line = [0.022, 0.026].map(|r| at + round_about(turn, r) * 0.9);
-            stroke(&mut s, &line, 0.0005);
-        }
-        write(&mut s, low, at + Vec3::new(-0.014, 0.0035, 0.0), 0.005);
-        write(&mut s, high, at + Vec3::new(0.014, 0.0035, 0.0), 0.005);
-        write(&mut s, name, at - Vec3::Y * 0.008, 0.0036);
-        stroke(&mut s, &[at, at + round_about(0.25, 0.019)], 0.0007);
-    }
-    // What the radio is set to.
-    let at = RADIO + Vec3::new(0.0, 0.006, 0.0085);
-    for i in 0..=20 {
-        let x = -0.046 + 0.092 * i as f32 / 20.0;
-        let high = if i % 5 == 0 { 0.004 } else { 0.002 };
-        stroke(
-            &mut s,
-            &[at + Vec3::X * x, at + Vec3::new(x, -high, 0.0)],
-            0.0003,
-        );
-    }
-    for (i, number) in ["88", "92", "96", "100", "104"].into_iter().enumerate() {
-        let x = -0.046 + 0.023 * i as f32;
-        write(&mut s, number, at + Vec3::new(x, -0.010, 0.0), 0.0042);
-    }
-    s
 }
 
 /// Where the engine turns too fast, red on its dial.

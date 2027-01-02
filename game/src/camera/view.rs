@@ -8,7 +8,6 @@ pub enum View {
     #[default]
     Chase,
     Bonnet,
-    Seat,
 }
 
 pub fn change(
@@ -31,8 +30,7 @@ pub fn change(
     if keys.just_pressed(KeyCode::KeyC) || pad {
         *view = match *view {
             View::Chase => View::Bonnet,
-            View::Bonnet => View::Seat,
-            View::Seat => View::Chase,
+            View::Bonnet => View::Chase,
         };
     }
 }

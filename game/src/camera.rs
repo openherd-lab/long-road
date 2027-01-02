@@ -1,4 +1,4 @@
-//! The camera: behind the car, on its bonnet, or in the driver's seat (C changes). Much of what speed feels like is
+//! The camera: behind the car, or on its bonnet (C changes). Much of what speed feels like is
 //! made here: the view widens and falls back as the car goes, leans in bends and trembles.
 
 mod glance;
@@ -9,7 +9,6 @@ mod view;
 pub use view::View;
 
 use crate::{
-    car_body::seat,
     drive::{Drive, DriveSet},
     world::TheRoad,
 };
@@ -123,17 +122,6 @@ impl Rig {
         Vec3::new(wave(61.0, 37.0), wave(73.0, 43.0), 0.0) * shake + breath
     }
 
-    /// From the driver's seat. The head goes where the car doesn't: back when it pulls away, out in
-    /// a bend.
-    fn seat(&self, pose: Transform, shake: Vec3) -> Transform {
-        let sway = Vec3::new(-self.pull * 0.003, 0.0, self.push * 0.003);
-        let eye = pose.transform_point(seat().eye + sway.clamp_length_max(0.035));
-        let mut place = Transform::from_translation(eye + shake * 0.5).with_rotation(pose.rotation);
-        place.rotate_local_y(-self.lead * 0.25 - self.glance.now);
-        place.rotate_local_x(-0.05);
-        place
-    }
-
     /// Where the camera is this frame, and its field of view in degrees.
     fn step(
         &mut self,
@@ -209,7 +197,6 @@ impl Rig {
                 place.rotate_local_y(-self.lead * 0.25 - self.glance.now);
                 (place, fov + 6.0)
             }
-            View::Seat => (self.seat(pose, shake), fov + 10.0),
         }
     }
 }
@@ -338,13 +325,10 @@ mod tests {
     }
 
     #[test]
-    fn the_seat_is_calm_too() {
-        for (name, view) in [("bonnet", View::Bonnet), ("seat", View::Seat)] {
-            let (most, sudden) = turning(&film(5.0, 60.0, view, robot_drives()));
-            println!("from the {name}:");
-            within("fastest turning, degrees/s", most, 10.0, 45.0);
-            within("suddenness of it, degrees/s2", sudden, 5.0, 140.0);
-        }
+    fn the_bonnet_is_calm_too() {
+        let (most, sudden) = turning(&film(5.0, 60.0, View::Bonnet, robot_drives()));
+        within("fastest turning, degrees/s", most, 10.0, 45.0);
+        within("suddenness of it, degrees/s2", sudden, 5.0, 140.0);
     }
 
     #[test]
