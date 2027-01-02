@@ -1,7 +1,10 @@
 //! Pictures that only some place needs, such as the race track's: on the road they're unpacked beside the
 //! game once they're asked for, and go to the graphics card one in a frame, so that none is late for it.
 
-use super::empty;
+use super::{
+    empty,
+    opened::{self, Kind, Opened, small},
+};
 use bevy::{
     prelude::*,
     render::{
@@ -28,29 +31,29 @@ pub struct Picture {
 
 impl Picture {
     /// Asks for it, the first time, with its small copies. True once `take` needn't wait (`web/later.js`).
-    fn ready(self, srgb: bool) -> bool {
+    fn ready(self, kind: Kind) -> bool {
         #[cfg(target_arch = "wasm32")]
         {
             use wasm_bindgen::prelude::*;
             #[wasm_bindgen]
             extern "C" {
                 #[wasm_bindgen(js_name = longDetourReady)]
-                fn ready(name: &str, srgb: bool) -> bool;
+                fn ready(name: &str, kind: u32) -> bool;
             }
-            ready(self.name, srgb)
+            ready(self.name, kind.number())
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let _ = srgb;
+            let _ = kind;
             true
         }
     }
 
-    fn take(self) -> (u32, u32, Vec<u8>) {
+    fn take(self) -> Opened {
         #[cfg(target_arch = "wasm32")]
-        return super::given(self.name);
+        return opened::given(self.name);
         #[cfg(not(target_arch = "wasm32"))]
-        super::unpack((self.file)())
+        opened::open((self.file)(), false)
     }
 }
 
@@ -60,7 +63,7 @@ pub struct Stack {
     pub image: Handle<Image>,
     pictures: Vec<Picture>,
     size: u32,
-    srgb: bool,
+    kind: Kind,
     /// Somebody is there already: all that's missing comes at once, though that frame takes longer.
     pub hurries: bool,
     sent: usize,
@@ -70,12 +73,13 @@ pub struct Stack {
 impl Stack {
     /// For square pictures, `size` wide. The room for them is taken at once.
     pub fn new(images: &mut Assets<Image>, pictures: Vec<Picture>, size: u32, srgb: bool) -> Self {
-        let image = images.add(empty(size, pictures.len() as u32, srgb));
+        let kind = Kind::solid(srgb);
+        let image = images.add(empty(size, pictures.len() as u32, kind));
         Self {
             image,
             pictures,
             size,
-            srgb,
+            kind,
             hurries: false,
             sent: 0,
             placed: Arc::default(),
@@ -91,17 +95,17 @@ impl Stack {
     fn next(&mut self) -> Option<Layer> {
         let hurries = self.hurries;
         let next = self.pictures.get(self.sent);
-        let picture = next.filter(|next| hurries || next.ready(self.srgb))?;
-        let (w, h, mut data) = picture.take();
-        assert_eq!((w, h), (self.size, self.size), "{}", picture.name);
-        // A helper has made the small copies too. What comes without them wasn't unpacked by one.
-        if data.len() == (w * h * 4) as usize {
-            data = unpack::with_mips(w, h, data, self.srgb, self.size.ilog2() + 1);
-        }
+        let picture = next.filter(|next| hurries || next.ready(self.kind))?;
+        // A helper has made the small copies too, unless the game had to unpack it itself.
+        let opened = picture.take();
+        let size = (opened.w, opened.h);
+        assert_eq!(size, (self.size, self.size), "{}", picture.name);
+        let data = small(opened, self.kind, self.size.ilog2() + 1);
         let layer = Layer {
             image: self.image.id(),
             at: self.sent as u32,
             size: self.size,
+            squeezed: self.kind.squeezed,
             data,
             placed: self.placed.clone(),
         };
@@ -115,6 +119,7 @@ struct Layer {
     image: AssetId<Image>,
     at: u32,
     size: u32,
+    squeezed: bool,
     data: Vec<u8>,
     placed: Arc<AtomicUsize>,
 }
@@ -161,12 +166,19 @@ fn send(
     }
 }
 
-/// Where each copy of a picture begins in its data, and how wide it is.
-fn copies(size: u32) -> impl Iterator<Item = (usize, u32)> {
+/// Where each copy of a picture begins in its data, how wide it is, and how many bytes a row has: squeezed,
+/// that's a row of blocks.
+fn copies(size: u32, squeezed: bool) -> impl Iterator<Item = (usize, u32, u32)> {
     (0..=size.ilog2()).scan(0, move |start, level| {
         let (from, wide) = (*start, size >> level);
-        *start += (wide * wide * 4) as usize;
-        Some((from, wide))
+        let (wide, rows, row) = if squeezed {
+            let blocks = wide.div_ceil(4);
+            (blocks * 4, blocks, blocks * 16)
+        } else {
+            (wide, wide, wide * 4)
+        };
+        *start += (row * rows) as usize;
+        Some((from, wide, row))
     })
 }
 
@@ -180,7 +192,8 @@ fn place(post: Res<Post>, images: Res<RenderAssets<GpuImage>>, queue: Res<Render
 }
 
 fn write(layer: &Layer, image: &GpuImage, queue: &RenderQueue) {
-    for (level, (from, wide)) in copies(layer.size).enumerate() {
+    let sizes = copies(layer.size, layer.squeezed);
+    for (level, (from, wide, row)) in sizes.enumerate() {
         queue.write_texture(
             TexelCopyTextureInfo {
                 texture: &image.texture,
@@ -192,10 +205,10 @@ fn write(layer: &Layer, image: &GpuImage, queue: &RenderQueue) {
                 },
                 aspect: TextureAspect::All,
             },
-            &layer.data[from..from + (wide * wide * 4) as usize],
+            &layer.data[from..],
             TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(wide * 4),
+                bytes_per_row: Some(row),
                 rows_per_image: None,
             },
             Extent3d {
@@ -217,8 +230,11 @@ mod tests {
     fn the_copies_fill_what_with_mips_makes() {
         let size = 64;
         let data = unpack::with_mips(size, size, vec![9; 64 * 64 * 4], true, 7);
-        let (from, wide) = copies(size).last().unwrap();
-        assert_eq!((from + 4, wide), (data.len(), 1));
+        let (from, wide, row) = copies(size, false).last().unwrap();
+        assert_eq!((from + 4, wide, row), (data.len(), 1, 4));
+        let blocks = unpack::squeeze::squeeze(size, size, 7, &data);
+        let (from, wide, row) = copies(size, true).last().unwrap();
+        assert_eq!((from + 16, wide, row), (blocks.len(), 4, 16));
     }
 
     #[test]

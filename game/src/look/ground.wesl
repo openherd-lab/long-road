@@ -4,6 +4,7 @@ import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, g
 import long_detour::look::light::{SUN, sun_light, shadows_end, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, cloud, weather, lamps};
 
 import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler, mirror, ASPHALT, WORN, GRASS, GRAVEL, ROCK, LITTER, Skin, noise, slope, rings, skin, blend, raised};
+@if(!TRACK) import long_detour::look::meadow::matted;
 import long_detour::look::sums::{halfway, power, squared};
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, clouds};
 
@@ -111,6 +112,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         land.c *= mix(vec3<f32>(1.0), vec3<f32>(0.60, 0.92, 0.55), wet());
         // Each photograph is read only where it shows.
         let leafy = clamp(wooded * 1.5 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0);
+        @if(!TRACK) { land = matted(land, p, px, py, medium, small, dist, 1.0 - leafy); }
         if (leafy > 0.0) {
             var litter = skin(LITTER, p, px, py, 0.37);
             // Old leaves and needles are brown: its photograph is so green that on a dull day it was a lawn.

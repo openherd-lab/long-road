@@ -6,11 +6,18 @@ import { FILES, WHERE } from './beside-list.js';
 import { whole } from './again.js';
 import { car, hasTrack, startsAtTrack } from './quality.js';
 import { later } from './later.js';
-import { helpers } from './unpack.js';
+import { late } from './late.js';
+import { copies, helpers, here, onlyCard } from './unpack.js';
 
 const STORE = 'long-detour';
 // None in a private window, perhaps, or when the disk is full: then it's loaded every time.
 const store = await globalThis.caches?.open(STORE).catch(() => null);
+/** Whether the graphics card reads pictures in blocks (BC7). `?try=unsqueezed` goes without, to compare. */
+const squeezes = Boolean(window.longDetourCard?.features.has('texture-compression-bc'))
+  && !(new URLSearchParams(location.search).get('try') ?? '').split(',').includes('unsqueezed');
+window.longDetourSqueezes = () => squeezes;
+/** `?try=nolate`: the game gets every picture itself, to compare. */
+const hasLate = !(new URLSearchParams(location.search).get('try') ?? '').split(',').includes('nolate');
 const place = ([file]) => new URL(file === 'game_bg.wasm' ? file : WHERE + file, import.meta.url);
 // The store's name for it: the game's own file is called the same in every build.
 const key = ([file, , hash]) => new URL(`/${STORE}/${hash}/${file}`, location.href).href;
@@ -46,7 +53,7 @@ export async function fetchGame(progress) {
   window.longDetourAsset = name => {
     if (!there.has(name)) throw new Error(`game/assets/${name} isn't beside the game`);
     // Only its name, by which `unpack` in game/src/look/photo.rs asks for the picture.
-    return pictures.has(name) ? new TextEncoder().encode(`picture:${name}`) : there.get(name);
+    return pictures.has(name) ? new TextEncoder().encode(`picture:${name}`) : forCard.given(name);
   };
   window.longDetourPicture = name => {
     const picture = pictures.get(name);
@@ -58,16 +65,37 @@ export async function fetchGame(progress) {
   // One helper is enough while somebody drives.
   const onRoad = later(name => there.get(name), () => helpers(program, 1));
   window.longDetourReady = onRoad.ready;
+  const forCard = late(name => there.get(name), here(program));
+  const withoutGame = [];
+  window.longDetourSize = forCard.size;
+  window.longDetourExtra = forCard.extra;
+  const { createTexture } = GPUDevice.prototype;
+  GPUDevice.prototype.createTexture = function (what) {
+    const texture = createTexture.call(this, what);
+    forCard.made(this.queue, texture);
+    return texture;
+  };
   const body = stream(game);
   await Promise.all(Object.entries(others).map(async ([name, what]) => {
     let body = stream(what);
     if (what[0].endsWith('.gz')) body = body.pipeThrough(new DecompressionStream('gzip'));
     there.set(name, new Uint8Array(await new Response(body).arrayBuffer()));
-    const picture = name.endsWith('.webp') && !canWait(name) && await unpack(there.get(name));
+    if (!name.endsWith('.webp') || canWait(name)) return;
+    const hasTime = hasLate && onlyCard(name);
+    const unpacked = unpack(there.get(name), copies(name, squeezes), hasTime);
+    if (hasTime) {
+      withoutGame.push(unpacked);
+      forCard.add(name, copies(name, squeezes), unpacked);
+      return;
+    }
+    const picture = await unpacked;
     if (picture) pictures.set(name, picture);
-  })).finally(end);
+  })).catch(error => { end(); throw error; });
+  Promise.all(withoutGame).then(end);
   return {
     wasm: new Response(body, { headers: { 'Content-Type': 'application/wasm' } }),
+    /** Once every picture the game has made room for is on the graphics card. */
+    placed: forCard.placed,
     /** Once the game has started: forgets what older builds had. */
     async tidy() {
       const now = new Set(Object.values(FILES).map(key));
