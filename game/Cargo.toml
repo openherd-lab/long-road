@@ -67,3 +67,6 @@ wasm-bindgen = "0.2"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+naga = "30.0.2"

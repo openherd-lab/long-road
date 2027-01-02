@@ -41,6 +41,7 @@ pub struct LookPlugin;
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "light.wesl");
+        load_shader_library!(app, "sums.wesl");
         for (word, grey) in [("halfgrey", 0.5), ("grey", 1.0)] {
             if leaves_out(word) {
                 app.insert_resource(Always::grey(grey));
@@ -138,4 +139,94 @@ pub fn leaves_out(word: &str) -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn leaves_out(word: &str) -> bool {
     std::env::var("LONG_DETOUR_TRY").is_ok_and(|words| words.split(',').any(|w| w == word))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    /// Every shader of ours under `folder`, without its remarks: where it is, and what it says.
+    fn shaders(folder: &Path, found: &mut Vec<(String, String)>) {
+        for entry in fs::read_dir(folder).expect("a folder") {
+            let path = entry.expect("a file").path();
+            if path.is_dir() {
+                shaders(&path, found);
+            } else if path.extension().is_some_and(|end| end == "wesl") {
+                let text = fs::read_to_string(&path).expect("a text");
+                let code = text
+                    .lines()
+                    .map(|line| line.split("//").next().unwrap_or("").to_owned() + "\n")
+                    .collect();
+                found.push((path.display().to_string(), code));
+            }
+        }
+    }
+
+    fn ours() -> Vec<(String, String)> {
+        let mut all = Vec::new();
+        shaders(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
+        assert!(all.len() > 30, "only {} found", all.len());
+        all
+    }
+
+    /// Names in `code` that the shaders' language keeps for itself. A browser then draws nothing with that
+    /// shader, and a picture's log doesn't say why.
+    fn reserved(code: &str) -> Vec<String> {
+        let words: Vec<&str> = code
+            .split(|c: char| !c.is_alphanumeric() && c != '_' && c != ':')
+            .flat_map(|word| word.split_inclusive(':'))
+            .filter(|word| !word.is_empty())
+            .collect();
+        words
+            .windows(2)
+            .filter_map(|pair| {
+                let named = ["let", "var", "const", "fn", "struct"].contains(&pair[0]);
+                let name = if named {
+                    pair[1]
+                } else {
+                    pair[0].strip_suffix(':')?
+                };
+                let name = name.trim_end_matches(':');
+                naga::keywords::wgsl::RESERVED
+                    .contains(&name)
+                    .then(|| name.to_owned())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn no_shader_uses_a_name_the_language_keeps() {
+        assert_eq!(reserved("let from = 1.0;"), ["from"]);
+        assert_eq!(reserved("fn f(self: f32, at: f32)"), ["self"]);
+        let wrong: Vec<String> = ours()
+            .iter()
+            .flat_map(|(name, code)| {
+                reserved(code)
+                    .into_iter()
+                    .map(move |w| format!("{name}: {w}"))
+            })
+            .collect();
+        assert!(wrong.is_empty(), "WGSL keeps these names: {wrong:#?}");
+    }
+
+    /// `pow` of something below zero is no number on some graphics cards, and those pixels are black.
+    #[test]
+    fn powers_are_taken_by_sums_wesl_alone() {
+        let mut bare = Vec::new();
+        for (name, code) in ours()
+            .iter()
+            .filter(|(name, _)| !name.ends_with("sums.wesl"))
+        {
+            for (i, line) in code.lines().enumerate() {
+                let mut words = line.split(|c: char| !c.is_alphanumeric() && c != '_');
+                if words.any(|word| word == "pow") {
+                    bare.push(format!("{name}:{}", i + 1));
+                }
+            }
+        }
+        assert!(
+            bare.is_empty(),
+            "Use `power` or `squared` from look/sums.wesl: {bare:#?}"
+        );
+    }
 }

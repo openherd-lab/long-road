@@ -16,6 +16,7 @@ import long_detour::look::surroundings::{is_seen, seen};
 import long_detour::look::torn::{Torn, torn, torn_plainly};
 import long_detour::look::tail_lamp::{behind_glass, behind_tall_glass};
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
+import long_detour::look::sums::power;
 
 struct Car {
     @builtin(position) position: vec4<f32>,
@@ -125,7 +126,10 @@ fn from_the_seat(at: vec3<f32>, i: u32) -> f32 {
 }
 
 @fragment
-fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+fn fragment(drawn: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    var in = drawn;
+    // One pixel without a direction has light that's no number.
+    if (!(dot(in.world_normal, in.world_normal) > 1e-6)) { in.world_normal = vec3<f32>(0.0, 1.0, 0.0); }
     var v: VertexOutput;
     v.position = in.position;
     v.world_position = in.world_position;
@@ -176,7 +180,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         let thread = weave(in.on.xyz, in.world_normal, pixel);
         pbr.N = normalize(pbr.N + thread.xyz);
         // Loose fibres catch the light round the edge.
-        let fuzz = 1.0 + 1.6 * pow(1.0 - facing, 3.0);
+        let fuzz = 1.0 + 1.6 * power(1.0 - facing, 3.0);
         pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * (1.15 - 0.6 * thread.w) * fuzz, pbr.material.base_color.a);
         pbr.material.perceptual_roughness = 1.0;
         pbr.material.reflectance = vec3<f32>(0.08);
@@ -245,12 +249,15 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     if (strain > 1.1) {
         // Where a piece has broken off: the torn edge of the carbon, and behind it the dark.
         let fibre = 1.0 - smoothstep(1.1, 1.6, strain);
-        pbr.material.base_color = vec4<f32>(vec3<f32>(0.012 + 0.05 * fibre), 1.0);
+        // Behind a steel wing it's sheet with a thin coat of the car's paint, and the road's dirt.
+        let coat = 0.5 * pbr.material.base_color.rgb + vec3<f32>(0.115, 0.110, 0.102);
+        let sheet = coat * (0.55 + 0.9 * blots(in.on.xyz * 7.0));
+        pbr.material.base_color = vec4<f32>(mix(vec3<f32>(0.012), sheet, steel) + 0.05 * fibre, 1.0);
         pbr.material.emissive = vec4<f32>(0.0);
         pbr.material.perceptual_roughness = 0.9;
         pbr.material.metallic = 0.0;
         pbr.material.clearcoat = 0.0;
-        pbr.specular_occlusion = 0.2;
+        pbr.specular_occlusion = mix(0.2, 0.8, steel);
     }
     pbr.diffuse_occlusion *= in.more;
     let glow = pbr.material.emissive.rgb;
@@ -313,7 +320,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
             let there = seen(r, over);
             pbr.specular_occlusion = 1.0 - there.a;
             // The clear coat mirrors like glass. Below it the flakes do, in their own colour.
-            let coat = pbr.material.clearcoat * (0.04 + 0.96 * pow(1.0 - max(dot(facing_out, pbr.V), 0.0), 5.0));
+            let coat = pbr.material.clearcoat * (0.04 + 0.96 * power(1.0 - max(dot(facing_out, pbr.V), 0.0), 5.0));
             let metal = pbr.material.metallic * (1.0 - coat) * (1.0 - 0.5 * pbr.material.perceptual_roughness);
             mirrors = there.rgb * (coat + metal * pbr.material.base_color.rgb);
         } else {

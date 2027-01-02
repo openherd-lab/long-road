@@ -105,6 +105,12 @@ impl Loose {
             },
         }
     }
+
+    /// The same, thrown this much faster, m/s.
+    pub fn hurled(mut self, faster: Vec3) -> Self {
+        self.body.vel += faster;
+        self
+    }
 }
 
 /// Yours and the others.

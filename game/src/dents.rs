@@ -91,8 +91,8 @@ pub struct Battered {
     dark: [bool; 4],
     /// Which wheels had: front left and right, rear left and right.
     gone: [bool; 4],
-    /// Which pieces of the race car's nose had: left, middle, right.
-    snapped: [bool; 3],
+    /// Which pieces had: see `brittle::snapped`.
+    snapped: [bool; brittle::PIECES],
     wait: f32,
     /// Where it scrapes, in the car's frame, and seconds until that's over.
     scrape: (Vec3, f32),

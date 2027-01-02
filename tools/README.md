@@ -10,6 +10,8 @@ python3 tools/gettex.py 2k asphalt_pit_lane asphalt_02 withered_grass grass_path
 - `plant.py oak OUT` and so on: cuts a scanned tree of up to 7 million triangles down to about 2,000. The trunk is simplified; the leaves become crossed cards with photographs of the same tree's own twigs. For far away, `far.py` then takes pictures of this model from sixteen sides, with how far each point is towards us beside it. Name a file as well, and it shows scan and model next to each other: they should cover about as much of the sky.
   For firs, `sprays.py` lays a photographed spray of needles where each of the scan's twigs grew.
 - `ready.py NAME PACK.glb OUT`: the same files from a tree that was already made for games.
+  For the old pine, `pines.py` bends its trunk softly and opens its crown. For the firs, `combs.py PICTURE.webp OUT.webp` grows the boughs on their picture again, each twig beside the next; afterwards `far.py` and `relief.py` have to run anew.
+- `steps.py RAW.bin OUT.bin`: the last step for each plant's model, a third as large to download. The game reads only these; `--back` makes a raw one again, for `far.py`.
 - `scan.py SCANS OUT`: packs rocks, ferns, turf and dead wood for the roadside where the trip begins (`game/src/look/scans.rs`).
 - `grass.py OUT`: tufts from scanned blades, dried.
 - `ground.py`: evens out brightness so that repeats don't show, and packs height and roughness.

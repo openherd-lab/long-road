@@ -9,8 +9,21 @@ const APART = 1e6;
 const [FADES, FRAMES] = [0.2, 3];
 /** Milliseconds it waits at most for what the new place still loads. */
 const PATIENCE = 8000;
+/** And for the shaders of what's drawn there: after that it shows without them, as they come. */
+const SHADERS = 3000;
 
-let [wanted, left, dark, latest] = [-1, 0, null, 0];
+let [wanted, left, dark, latest, drawn] = [-1, 0, null, 0, 0];
+/** Whether the new place was still loading in the last frame. */
+let loaded = true;
+let before = Promise.resolve();
+
+/** Stays dark for the shaders that are asked for now. Without pipelines.js there's nothing to wait for. */
+function waitForShaders(time) {
+  if (!window.longDetourAllAtOnce) return;
+  const mine = drawn = time + SHADERS;
+  // One that's still under way would answer at once.
+  before = before.then(() => window.longDetourAllAtOnce(SHADERS)).then(() => { if (drawn === mine) drawn = 0; });
+}
 
 export function jump(way, along) {
   if (!dark) {
@@ -31,9 +44,16 @@ let waits = WAYS.includes(to) ? 60 : 0;
 /** The game asks in every frame, and says whether the new place is still `loading`. Below nothing is nowhere. */
 window.longDetourJump = loading => {
   if (waits > 0 && --waits === 0) jump(WAYS.indexOf(to), Number(metres) || 0);
-  const holds = loading && performance.now() < latest;
+  const time = performance.now();
+  // What's made from the photographs asks for its shaders only once they're there. In the light it's too late to hurry.
+  if (!loading && !loaded && left > 0) waitForShaders(time);
+  loaded = !loading;
+  const holds = (loading && time < latest) || time < drawn;
   if (left > 0 && !holds && --left === 0) dark.classList.remove('there');
   const now = wanted;
-  if (now >= 0) [wanted, left, latest] = [-1, FRAMES, performance.now() + PATIENCE];
+  if (now >= 0) {
+    [wanted, left, latest] = [-1, FRAMES, time + PATIENCE];
+    waitForShaders(time);
+  }
   return now;
 };
