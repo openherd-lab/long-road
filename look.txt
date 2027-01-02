@@ -1,0 +1,6 @@
+build spruce1
+f1200 at=1200&quality=normal
+f420 at=420&quality=normal
+f1250low at=1250&quality=low
+t850 place=track&car=racer&at=850&quality=normal
+t1700 place=track&car=racer&at=1700&quality=normal
