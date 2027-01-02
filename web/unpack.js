@@ -49,6 +49,19 @@ function help() {
   };
 }
 
+/** The same on the page itself, for when no helper could. */
+export const here = program => async (webp, copies) => {
+  const { exports } = await WebAssembly.instantiate(await program);
+  exports._initialize?.();
+  const at = exports.unpack_room(webp.length);
+  new Uint8Array(exports.memory.buffer, at, webp.length).set(webp);
+  const from = exports.unpack_it(copies);
+  return new Uint8Array(exports.memory.buffer, from, exports.unpack_size()).slice();
+};
+
+/** What only the graphics card needs to see: all but leaves, whose small copies the game mends, and skies. */
+export const onlyCard = name => [2, 5].includes(copies(name, true));
+
 /**
  * Helpers for `program`, the promise of a WebAssembly.Module. `unpack(webp)` promises the picture, with
  * its width, its height and `copies` behind it, or null where that isn't possible: then the game does it. With
@@ -68,9 +81,9 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
   };
   const code = URL.createObjectURL(new Blob([`(${help})()`], { type: 'text/javascript' }));
   const all = Array.from({ length: many }, () => new Worker(code));
-  // The largest first, or it would be the last one, and everybody waits for it.
+  // What the game's first frame needs, then the largest, or it would be the last one, and everybody waits for it.
   function next() {
-    waiting.sort((a, b) => b.webp.length - a.webp.length);
+    waiting.sort((a, b) => a.hasTime - b.hasTime || b.webp.length - a.webp.length);
     while (free.length && waiting.length) {
       const [worker, one] = [free.pop(), waiting.shift()];
       busy.set(worker, one);
@@ -106,9 +119,9 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
     next();
   }).catch(end);
   return {
-    unpack: (webp, copies = 0) => new Promise(done => {
+    unpack: (webp, copies = 0, hasTime = false) => new Promise(done => {
       if (ended) return done(null);
-      waiting.push({ webp, copies, done });
+      waiting.push({ webp, copies, hasTime, done });
       next();
       if (!silence) heard();
     }),

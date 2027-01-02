@@ -89,6 +89,9 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
 }
 
 fn piled(webps: &[&[u8]], kind: Kind, noise: bool) -> Image {
+    if let Some(room) = promised(webps, kind, every, noise) {
+        return stacked(room);
+    }
     let mut data = Vec::new();
     let (mut w, mut h, mut levels) = (0, 0, 0);
     for webp in webps {
@@ -126,6 +129,32 @@ fn empty(size: u32, many: u32, kind: Kind) -> Image {
     let mut image = image(size, size, many, Vec::new(), kind, size.ilog2() + 1);
     image.data = None;
     stacked(image)
+}
+
+/// Room for pictures, all of one size, that the page puts on the graphics card itself once its helpers have
+/// unpacked them: `web/late.js`, which knows by the label what belongs here. None if it can't: always so
+/// outside the browser. With `noise` the last layer is that.
+fn promised(
+    webps: &[&[u8]],
+    kind: Kind,
+    levels: impl Fn(u32, u32) -> u32,
+    noise: bool,
+) -> Option<Image> {
+    let names = opened::names(webps)?;
+    let (w, h) = opened::coming(&names, kind)?;
+    let (many, levels) = (names.len() as u32 + u32::from(noise), levels(w, h));
+    let mut image = image(w, h, many, Vec::new(), kind, levels);
+    image.data = None;
+    let label = format!("late:{}:{}", kind.number(), names.join("|"));
+    if noise {
+        opened::extra(
+            &label,
+            &small(Opened::plain(w, h, soft_noise(w)), kind, levels),
+        );
+    }
+    // There are some dozens in a game, and each is made once.
+    image.texture_descriptor.label = Some(label.leak());
+    Some(image)
 }
 
 fn stacked(mut image: Image) -> Image {
@@ -259,16 +288,22 @@ pub fn outline(atlas: &Image) -> Image {
 
 /// One picture that repeats, on its own: `layers` makes stacks.
 pub fn repeating(webp: &[u8]) -> Image {
-    let (w, h, data) = unpack_small(webp, Kind::solid(true), every);
-    let mut image = image(w, h, 1, data, Kind::solid(true), every(w, h));
+    let kind = Kind::solid(true);
+    let mut image = promised(&[webp], kind, every, false).unwrap_or_else(|| {
+        let (w, h, data) = unpack_small(webp, kind, every);
+        image(w, h, 1, data, kind, every(w, h))
+    });
     image.sampler = sampler(true, 2);
     image
 }
 
 /// The same for what isn't colour.
 pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
-    let (w, h, data) = unpack_small(webp, Kind::whole(false), |w, h| tiles.levels(w, h));
-    let mut image = image(w, h, 1, data, Kind::whole(false), tiles.levels(w, h));
+    let (kind, levels) = (Kind::whole(false), |w, h| tiles.levels(w, h));
+    let mut image = promised(&[webp], kind, levels, false).unwrap_or_else(|| {
+        let (w, h, data) = unpack_small(webp, kind, levels);
+        image(w, h, 1, data, kind, levels(w, h))
+    });
     image.sampler = sampler(false, 1);
     image
 }
@@ -277,8 +312,11 @@ pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
 /// where they'd run into each other, are left out.
 pub fn sheet(webp: &[u8], srgb: bool) -> Image {
     let levels = |w: u32, h: u32| w.min(h).ilog2() - 4;
-    let (w, h, data) = unpack_small(webp, Kind::solid(srgb), levels);
-    let mut image = image(w, h, 1, data, Kind::solid(srgb), levels(w, h));
+    let kind = Kind::solid(srgb);
+    let mut image = promised(&[webp], kind, levels, false).unwrap_or_else(|| {
+        let (w, h, data) = unpack_small(webp, kind, levels);
+        image(w, h, 1, data, kind, levels(w, h))
+    });
     image.sampler = sampler(false, slanted());
     image
 }

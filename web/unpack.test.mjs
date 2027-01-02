@@ -77,3 +77,13 @@ test('which smaller copies a picture needs is in its name', () => {
   for (const name of ['plants/birch.webp', 'plants/fir-far.webp', 'verge/lupin.webp', 'scans/fern_02.webp']) assert.equal(copies(name, true), 1, name);
   assert.equal(copies('ground/rock_n.webp', true), 2);
 });
+
+test('what the first frame needs goes before what has time', async () => {
+  made.length = 0;
+  const { unpack, end } = helpers(Promise.resolve('program'), 1);
+  unpack(file(9), 2, true);
+  unpack(file(1), 1);
+  await soon();
+  assert.equal(made[0].got.at(-1).webp.length, 1);
+  end();
+});

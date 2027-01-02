@@ -89,6 +89,49 @@ pub(super) fn open(webp: &[u8], squeezed: bool) -> Opened {
     Opened::file(webp)
 }
 
+/// What they're called, if all of them are only names: see `open`.
+pub(super) fn names<'a>(webps: &[&'a [u8]]) -> Option<Vec<&'a str>> {
+    let name = |webp: &&'a [u8]| std::str::from_utf8(webp.strip_prefix(b"picture:")?).ok();
+    webps.iter().map(name).collect()
+}
+
+/// How large these pictures are, if the page brings them all to the graphics card by itself, as `kind`.
+#[cfg(target_arch = "wasm32")]
+pub(super) fn coming(names: &[&str], kind: Kind) -> Option<(u32, u32)> {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longDetourSize)]
+        fn size(name: &str, kind: u32) -> Vec<u32>;
+    }
+    let mut sizes = names.iter().map(|name| size(name, kind.number()));
+    let first = sizes.next()?;
+    let (&[w, h], true) = (&first[..], sizes.all(|size| size == first)) else {
+        return None;
+    };
+    Some((w, h))
+}
+
+/// A last layer of the game's own, for the texture with this label.
+#[cfg(target_arch = "wasm32")]
+pub(super) fn extra(label: &str, data: &[u8]) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longDetourExtra)]
+        fn extra(label: &str, data: Vec<u8>);
+    }
+    extra(label, data.to_vec());
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn coming(_: &[&str], _: Kind) -> Option<(u32, u32)> {
+    None
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn extra(_: &str, _: &[u8]) {}
+
 /// Width, height and RGBA.
 pub fn unpack(webp: &[u8]) -> (u32, u32, Vec<u8>) {
     let Opened { w, h, mut data, .. } = open(webp, false);
