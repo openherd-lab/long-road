@@ -19,12 +19,48 @@ fn look(way: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(there.rgb * min(1.0, allowed / max(most, 0.001)), there.a);
 }
 
-/// The direction to look in for `r`, from the car. Right below is the car's own shade, and there's no
-/// picture of that.
+/// To the right, up and ahead, for who looks `ahead`.
+fn turned(r: vec3<f32>, ahead: vec2<f32>) -> vec3<f32> {
+    return vec3<f32>(dot(r.xz, vec2<f32>(-ahead.y, ahead.x)), r.y, dot(r.xz, ahead));
+}
+
+/// Which side of the cube is looked at that way.
+fn side_of(way: vec3<f32>) -> u32 {
+    let a = abs(way);
+    if (a.x >= a.y && a.x >= a.z) { return select(1u, 0u, way.x > 0.0); }
+    if (a.y >= a.z) { return select(3u, 2u, way.y > 0.0); }
+    return select(5u, 4u, way.z > 0.0);
+}
+
+/// Metres from the car to what stands beside the road, as if it were a wall; from the middle of the
+/// cube down to the road; and to the end of it all. The same as in the test in surroundings.rs.
+const WALLS: f32 = 9.0;
+const HIGH: f32 = 0.9;
+const END: f32 = 60.0;
+
+/// The way to what's at `there`, seen from where this side was drawn.
+fn from_side(there: vec3<f32>, side: u32) -> vec3<f32> {
+    let drawn = bent.sides[side];
+    return turned(there - vec3<f32>(drawn.x, 0.0, drawn.y), drawn.zw);
+}
+
+/// The direction to look in for `r`, from the car. Each side of the cube is some frames old, and the car
+/// has gone on since: so first it's where `r` meets something, and then how that lay when the side was
+/// drawn. Without this all that's mirrored stands still and jumps. Right below is the car's own shade, and
+/// there's no picture of that.
 fn from_car(r: vec3<f32>) -> vec3<f32> {
-    let ahead = bent.dirt.zw;
-    let flat_ = vec2<f32>(dot(r.xz, vec2<f32>(-ahead.y, ahead.x)), dot(r.xz, ahead));
-    return vec3<f32>(flat_.x, max(r.y, -0.85 * max(abs(flat_.x), abs(flat_.y))), flat_.y);
+    let now = turned(r, bent.dirt.zw);
+    let there = r / max(max(abs(now.x) / WALLS, -r.y / HIGH), length(r) / END);
+    let side = side_of(vec3<f32>(now.x, max(now.y, -0.85 * max(abs(now.x), abs(now.z))), now.z));
+    var way = from_side(there, side);
+    way.y = max(way.y, -0.85 * max(abs(way.x), abs(way.z)));
+    // It may have been on the next side then.
+    let other = side_of(way);
+    if (other != side) {
+        way = from_side(there, other);
+        way.y = max(way.y, -0.85 * max(abs(way.x), abs(way.z)));
+    }
+    return normalize(way);
 }
 
 /// What stands in direction `r`, lit, hazed and exposed, times how much of it there is; and that, 0

@@ -1,6 +1,7 @@
 //! What stands round your car, for its paint, chrome and glass to mirror: a cube of small pictures
 //! with the car in the middle. One camera draws one side of it in every second frame (in every one in the
-//! ultra setting), so none is older than a sixth of a second, and it costs a fraction of a picture. There's no sixth, below: what the
+//! ultra setting), so none is older than a sixth of a second, and it costs a fraction of a picture. The car has gone on since, so each
+//! side is looked up from where it was drawn. There's no sixth, below: what the
 //! sills mirror is the road beside the car. Only what stands there is in it. Where a side is empty,
 //! the paint mirrors the sky's photograph, which is sharper: see `surroundings.wesl`.
 //!
@@ -52,6 +53,8 @@ const SIDES: [usize; 5] = [0, 4, 1, 2, 5];
 const NEAR: f32 = 0.9;
 /// The middle of the cube, over the road.
 const HIGH: f32 = 0.9;
+/// After a jump farther than this nothing it has drawn is any use, metres.
+const JUMP: f32 = 20.0;
 /// The first of the numbers under which Bevy knows the sides.
 const VIEWS: u32 = 7100;
 /// Before the lake's mirror. No other camera has this number.
@@ -181,6 +184,7 @@ fn look_round(
     main: Single<Main, (With<MainCamera>, Without<Round>)>,
     round: Single<Ours, With<Round>>,
     (mut turn, mut told, mut rest): (Local<usize>, Local<Option<Vec2>>, Local<u32>),
+    mut drawn: Local<[Drawn; 6]>,
     mut rests: ResMut<Rests>,
 ) {
     let (seen, msaa, fog, sky) = main.into_inner();
@@ -188,8 +192,13 @@ fn look_round(
         round.into_inner();
     let every = quality.has().round;
     let on = every > 0 && seen.is_active && !super::leaves_out("noround");
-    let (at, rot) = drive.car.model();
-    let ahead = (rot * Vec3::NEG_Z).with_y(0.0).normalize_or(Vec3::NEG_Z);
+    // Where it's shown, between two steps of the physics: what it mirrors would tremble otherwise.
+    let pose = drive.pose();
+    let at = pose.translation;
+    let ahead = pose.forward().with_y(0.0).normalize_or(Vec3::NEG_Z);
+    if *turn > 0 && drawn[SIDES[(*turn - 1) % SIDES.len()]].at.distance(at) > JUMP {
+        *turn = 0;
+    }
     // Every side has to have been drawn once.
     let ready = on && *turn >= SIDES.len();
     let heading = if ready {
@@ -205,6 +214,13 @@ fn look_round(
     let draws = on && (!ready || *rest + 1 >= every);
     camera.set_if_neq_active(on);
     rests.set_if_neq(Rests(on && !draws));
+    if draws {
+        let side = SIDES[*turn % SIDES.len()];
+        drawn[side] = Drawn { at, ahead };
+    }
+    if on {
+        bends.drawn(&queue, &drawn.map(|side| side.from(at)));
+    }
     if !draws {
         *rest += 1;
         *turn = if on { *turn } else { 0 };
@@ -227,6 +243,21 @@ fn look_round(
     smooth.set_if_neq(*msaa);
     haze.clone_from(fog);
     lit.clone_from(sky);
+}
+
+/// From where a side was drawn, and which way the car looked then.
+#[derive(Clone, Copy, Default)]
+struct Drawn {
+    at: Vec3,
+    ahead: Vec3,
+}
+
+impl Drawn {
+    /// For the shader, when the car is here.
+    fn from(self, here: Vec3) -> Vec4 {
+        let back = self.at - here;
+        Vec4::new(back.x, back.z, self.ahead.x, self.ahead.z)
+    }
 }
 
 /// How the camera stands that draws this side, when the car looks `ahead`.
@@ -280,56 +311,4 @@ fn without_shadow_map(round: Single<Entity, With<Round>>, mut suns: Query<&mut C
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Where on which side WebGPU looks for direction `r`, -1 to 1 to the right and down.
-    fn looked_up(r: Vec3) -> (usize, Vec2) {
-        let a = r.abs();
-        let (side, s, t, m) = if a.x >= a.y && a.x >= a.z {
-            if r.x > 0.0 {
-                (0, -r.z, -r.y, a.x)
-            } else {
-                (1, r.z, -r.y, a.x)
-            }
-        } else if a.y >= a.z {
-            if r.y > 0.0 {
-                (2, r.x, r.z, a.y)
-            } else {
-                (3, r.x, -r.z, a.y)
-            }
-        } else if r.z > 0.0 {
-            (4, r.x, -r.y, a.z)
-        } else {
-            (5, -r.x, -r.y, a.z)
-        };
-        (side, Vec2::new(s, t) / m)
-    }
-
-    #[test]
-    fn paint_finds_a_thing_on_the_side_it_was_drawn_on() {
-        let ahead = Vec3::new(0.6, 0.0, -0.8);
-        for way in [
-            Vec3::new(0.9, 0.2, -0.3),
-            Vec3::new(-0.9, 0.3, 0.4),
-            Vec3::new(0.2, 0.9, 0.3),
-            Vec3::new(0.1, -0.2, -0.9),
-            Vec3::new(0.3, 0.2, 0.9),
-        ] {
-            // As `seen` in surroundings.wesl does it.
-            let right = Vec3::new(-ahead.z, 0.0, ahead.x);
-            let (side, at) = looked_up(Vec3::new(way.dot(right), way.y, way.dot(ahead)));
-            assert!(SIDES.contains(&side), "{side}");
-            let seen = towards(side, Vec3::ZERO, ahead)
-                .to_matrix()
-                .inverse()
-                .transform_vector3(way);
-            assert!(seen.z < 0.0);
-            let drawn = Vec2::new(seen.x, -seen.y) / -seen.z;
-            assert!(
-                (drawn - at).length() < 1e-3,
-                "{way} on {side}: {drawn}, {at}"
-            );
-        }
-    }
-}
+mod tests;
