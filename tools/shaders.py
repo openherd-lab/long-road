@@ -48,7 +48,8 @@ ONE = "@group(1) @binding(1) var specular_environment_map: texture_cube<f32>;\n"
 MANY = "@group(1) @binding(1) var specular_environment_maps: binding_array<texture_cube<f32>, 8u>;\n"
 
 WAYS = {
-    "road": ((), ONE),
+    "road": (("FOUR_SAMPLES",), ONE),
+    "road-low": ((), ONE),
     "track-browser": (("TRACK", "ENVIRONMENT_MAP"), ONE),
     "track-native": (("TRACK", "ENVIRONMENT_MAP", "MULTIPLE_LIGHT_PROBES_IN_ARRAY"), MANY),
 }
@@ -85,7 +86,7 @@ def chosen(text, on):
 
 def joined(on, clouds):
     whole = ("enable wgpu_binding_array;\n" if clouds == MANY else "") + BEVY + clouds
-    for name in ("sums", "light", "skins", "track", "ground"):
+    for name in ("sums", "light", "skins", "track", "meadow", "ground"):
         if name == "track" and "TRACK" not in on:
             continue
         text = re.sub(r"//[^\n]*", "", (LOOK / f"{name}.wesl").read_text())

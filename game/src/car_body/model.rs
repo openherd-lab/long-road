@@ -1,10 +1,11 @@
-//! A car made by an artist, as `tools/car.py` packs it into `assets/car/`: one mesh for each of our
+//! A car made by an artist, as `tools/car.py` makes it for `assets/car/`: one mesh for each of our
 //! materials, in the car's own frame. So it bends, gets dirty and lights up like one made in code.
 //!
 //! `LONG_DETOUR_CAR=ironvale`, or `?car=ironvale` in the browser, says which one: see [`Which`].
 
 use super::{
     coupe::Shapes,
+    packed::Packed,
     panels::{PANELS, Panel},
     shape::Shape,
 };
@@ -145,61 +146,6 @@ pub fn empty() -> bool {
     which() == Which::Concept
 }
 
-/// Reads what's packed, from its start to its end.
-struct Packed(&'static [u8]);
-
-impl Packed {
-    fn take<const N: usize>(&mut self) -> [u8; N] {
-        let (now, rest) = self.0.split_first_chunk().expect("the model is cut off");
-        self.0 = rest;
-        *now
-    }
-
-    fn many<const N: usize, T>(&mut self, count: usize, read: impl Fn([u8; N]) -> T) -> Vec<T> {
-        (0..count).map(|_| read(self.take())).collect()
-    }
-
-    fn three(&mut self) -> Vec3 {
-        Vec3::from_array(std::array::from_fn(|_| f32::from_le_bytes(self.take())))
-    }
-
-    /// Its corners lie in a box, 0 to 65535 along each side. Each has one of the looks, which are
-    /// colours as in `shape.rs`, and how open to the light it is.
-    fn shape(&mut self) -> Shape {
-        let [corners, indices, looks] =
-            std::array::from_fn(|_| u32::from_le_bytes(self.take()) as usize);
-        let (low, size) = (self.three(), self.three());
-        let looks = self.many(looks * 4, f32::from_le_bytes);
-        let positions = self.many(corners * 3, |b| f32::from(u16::from_le_bytes(b)) / 65535.0);
-        let normals = self.many(corners * 3, |b| f32::from(i16::from_le_bytes(b)) / 32767.0);
-        let which = self.many(corners, |[i]| usize::from(i));
-        let open = self.many(corners, |[open]| f32::from(open) / 255.0);
-        let colours = which.iter().zip(open).map(|(&i, open)| {
-            let look = &looks[i * 4..][..4];
-            [look[0], look[1], look[2], look[3] - (1.0 - open)]
-        });
-        let corner = |p: &[f32; 3]| (low + size * Vec3::from(*p)).to_array();
-        Shape {
-            positions: positions.as_chunks().0.iter().map(corner).collect(),
-            normals: normals.as_chunks().0.to_vec(),
-            colours: colours.collect(),
-            indices: self.many(indices, u32::from_le_bytes),
-            ..default()
-        }
-    }
-
-    fn panel(&mut self) -> Panel {
-        let [paint, matte, chrome, glass, under] = std::array::from_fn(|_| self.shape());
-        Panel {
-            paint,
-            matte,
-            chrome,
-            glass,
-            under,
-        }
-    }
-}
-
 /// `None` for the one that's made in code.
 pub fn model() -> Option<Model> {
     match which() {
@@ -220,19 +166,12 @@ pub fn sheets() -> Option<[&'static [u8]; 2]> {
     }
 }
 
-/// As `tools/painted.py` packs it: after all its meshes, where their corners are on the picture.
+/// As `tools/painted.py` makes it.
 fn painted(file: &'static [u8], stance: Stance) -> Model {
     let mut packed = Packed(file);
-    let mut all: [Shape; 11] = std::array::from_fn(|_| packed.shape());
-    let mut panels: [Panel; PANELS] = std::array::from_fn(|_| packed.panel());
-    let mut bays = [packed.shape(), packed.shape()];
-    let opens = panels.iter_mut().flat_map(Panel::shapes);
-    for shape in all.iter_mut().chain(opens).chain(&mut bays) {
-        let places = packed.many(shape.positions.len() * 2, |b| {
-            f32::from(u16::from_le_bytes(b)) / 65535.0
-        });
-        shape.places = places.as_chunks().0.to_vec();
-    }
+    let all: [Shape; 11] = std::array::from_fn(|_| packed.shape());
+    let panels: [Panel; PANELS] = std::array::from_fn(|_| packed.panel());
+    let bays = [packed.shape(), packed.shape()];
     let [
         paint,
         chrome,

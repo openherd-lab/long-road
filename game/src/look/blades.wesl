@@ -58,7 +58,7 @@ fn draught(p: vec3<f32>) -> vec2<f32> {
     let arm = p - weather.car.xyz;
     if (dot(arm, arm) > 500.0) { return vec2<f32>(0.0); }
     let fast = clamp((weather.car.w - 0.8) / 3.2, 0.0, 1.0);
-    let ahead = normalize(weather.ahead.xz);
+    let ahead = normalize(weather.ahead.xz + vec2<f32>(0.0, 0.0001));
     let right = vec2<f32>(-ahead.y, ahead.x);
     let along = dot(arm.xz, ahead);
     let aside = dot(arm.xz, right);

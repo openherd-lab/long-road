@@ -50,6 +50,7 @@ impl Plugin for GroundPlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "skins.wesl");
         load_shader_library!(app, "track.wesl");
+        load_shader_library!(app, "meadow.wesl");
         embedded_asset!(app, "ground.wesl");
         embedded_asset!(app, "water.wesl");
         app.add_plugins((
@@ -117,9 +118,14 @@ impl Material for GroundMaterial {
         _: &MeshVertexBufferLayoutRef,
         key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        if key.bind_group_data.track
-            && let Some(fragment) = &mut descriptor.fragment
-        {
+        let Some(fragment) = &mut descriptor.fragment else {
+            return Ok(());
+        };
+        // As in plants.rs: on `low` there's one, and there the meadow's floor reads less.
+        if descriptor.multisample.count > 1 {
+            fragment.shader_defs.push("FOUR_SAMPLES".into());
+        }
+        if key.bind_group_data.track {
             fragment.shader_defs.push("TRACK".into());
             if key.bind_group_data.beside {
                 fragment.shader_defs.push("BESIDE".into());

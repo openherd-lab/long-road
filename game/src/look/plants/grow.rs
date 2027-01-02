@@ -2,7 +2,7 @@
 
 use super::lap::LAPS;
 use super::{
-    BUSH, FIR, Garden, Nursery, OAK, PINE, Plant, ROCK, YOUNG,
+    BUSH, FIR, Garden, Nursery, OAK, OLD_PINE, PINE, Plant, ROCK, YOUNG,
     leaves::{CARD, Sheet},
     mow::GRASS,
 };
@@ -130,6 +130,23 @@ fn around(sheet: &Sheet) -> Aabb {
     Aabb::from_min_max(low - more, high + more + Vec3::Y * 30.0)
 }
 
+/// Which pine or fir, by its `variety`, 0 to 1, and how much light it gets.
+fn conifer(variety: f32, light: f32) -> usize {
+    // One pine, then firs. Those with boughs down to the ground need light there.
+    let which = (variety * 4.0).floor().min(3.0) as usize;
+    let firs = if light > 0.5 {
+        [0, 1, 2, 2]
+    } else {
+        [0, 1, 1, 2]
+    };
+    // In the open three pines in ten are old, broad ones. In a wood they grow slender.
+    if light > 0.5 && variety < 0.075 {
+        OLD_PINE
+    } else {
+        PINE + firs[which]
+    }
+}
+
 /// Whether light reaches a tree's foot, 0 to 1: beside the road, and where few others stand.
 fn in_the_light(side: f32, wooded: f32) -> f32 {
     let beside = 1.0 - ((side - 16.0) / 14.0).clamp(0.0, 1.0);
@@ -201,14 +218,8 @@ impl<'a> Plot<'a> {
                     Kind::Pine => {
                         let side = off_road(road, p.x, p.z);
                         let light = in_the_light(side, lie.wooded(p.x, p.z));
-                        // One pine, then firs. Those with boughs down to the ground need light there.
-                        let which = (prop.variety * 4.0).floor().min(3.0) as usize;
-                        let firs = if light > 0.5 {
-                            [0, 1, 2, 2]
-                        } else {
-                            [0, 1, 1, 2]
-                        };
-                        self.tree(PINE + firs[which], i, prop, p, (sun, lie), light);
+                        let species = conifer(prop.variety, light);
+                        self.tree(species, i, prop, p, (sun, lie), light);
                         if side > EDGE {
                             self.under(i, prop, p, (sun, lie));
                         }
@@ -311,7 +322,18 @@ impl<'a> Plot<'a> {
         // Where the ground is drawn, which may be coarser than the land.
         let ground = lie.drawn(p.x, p.z).map_or(p.y, |(height, _)| height);
         let p = p.with_y(ground - 0.05 - stem);
-        self.stand(species, p, (prop.scale, prop.yaw), (tint, [sun, foot, top]));
+        // Old pines had long to grow apart: no two are the same height.
+        let old = if species == OLD_PINE {
+            0.78 + 0.4 * unit(i as u32, 78)
+        } else {
+            1.0
+        };
+        self.stand(
+            species,
+            p,
+            (prop.scale * old, prop.yaw),
+            (tint, [sun, foot, top]),
+        );
     }
 
     /// Puts it there just so: its size and which way it's turned, its tint in hundredths, and how much

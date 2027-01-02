@@ -10,6 +10,7 @@ mod leaves;
 mod mow;
 mod near;
 mod sprays;
+mod steps;
 
 pub use mow::meadow;
 pub use road::noise::unit;
@@ -195,8 +196,10 @@ const FIR: usize = 1;
 /// A young fir.
 const YOUNG: usize = 3;
 const OAK: usize = 4;
-const BUSH: usize = 6;
-const ROCK: usize = 8;
+/// An old pine, as broad as it's tall.
+const OLD_PINE: usize = 6;
+const BUSH: usize = 7;
+const ROCK: usize = 9;
 /// Trees are meshes up to here; it has to be within the shadow map.
 const NEAR: f32 = 50.0;
 
@@ -244,6 +247,16 @@ struct Garden {
     mown: HashMap<i32, Vec<Entity>>,
 }
 
+/// Its sprays' name and photograph, its model, its far pictures, how deep they are, and the sprays' relief.
+type Files = (
+    &'static str,
+    &'static [u8],
+    &'static [u8],
+    &'static [u8],
+    &'static [u8],
+    &'static [u8],
+);
+
 macro_rules! plant {
     ($name:literal, $sprays:literal) => {
         (
@@ -257,6 +270,22 @@ macro_rules! plant {
     };
 }
 
+/// Its model and the photograph of its sprays, size, how far it's a mesh, how much light its leaves let through:
+/// thick needles next to none, or a fir against the sun glows like a beech.
+fn kinds() -> [(Files, f32, f32, f32); 9] {
+    [
+        (plant!("pine", "pine"), 0.8, NEAR, 0.14),
+        (plant!("fir", "fir"), 1.65, NEAR, 0.14),
+        (plant!("fir2", "fir"), 2.1, NEAR, 0.14),
+        (plant!("young", "fir"), 1.0, NEAR, 0.18),
+        (plant!("birch2", "birch2"), 0.86, NEAR, 0.34),
+        (plant!("birch", "birch"), 0.82, NEAR, 0.34),
+        (plant!("pine2", "pine2"), 0.8, NEAR, 0.14),
+        (plant!("shrub", "shrub"), 1.15, 42.0, 0.60),
+        (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
+    ]
+}
+
 fn load(
     mut commands: Commands,
     skins: Res<Skins>,
@@ -266,21 +295,9 @@ fn load(
     mut fars: ResMut<Assets<Lit<Far>>>,
     live: Res<Live>,
 ) {
-    // Its model and the photograph of its sprays, size, how far it's a mesh, how much light its leaves let through:
-    // thick needles next to none, or a fir against the sun glows like a beech.
-    let kinds = [
-        (plant!("pine", "pine"), 0.8, NEAR, 0.14),
-        (plant!("fir", "fir"), 1.65, NEAR, 0.14),
-        (plant!("fir2", "fir"), 2.1, NEAR, 0.14),
-        (plant!("young", "fir"), 1.0, NEAR, 0.18),
-        (plant!("birch2", "birch2"), 0.9, NEAR, 0.34),
-        (plant!("birch", "birch"), 0.88, NEAR, 0.34),
-        (plant!("shrub", "shrub"), 1.15, 42.0, 0.60),
-        (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
-    ];
     let barks = barks(&mut images);
     let mut sprays = vec![];
-    let species = kinds
+    let species = kinds()
         .into_iter()
         .enumerate()
         .map(
@@ -308,7 +325,7 @@ fn load(
                         outline: of.outline,
                         form: form.clone(),
                         relief: Some(of.relief),
-                        bark: Some(barks[usize::from((OAK..BUSH).contains(&i))].clone()),
+                        bark: Some(barks[usize::from((OAK..OLD_PINE).contains(&i))].clone()),
                     })),
                     far: fars.add(live.lit(Far {
                         photo: images.add(image),
