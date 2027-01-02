@@ -16,6 +16,7 @@ import long_detour::look::surroundings::{is_seen, seen};
 import long_detour::look::torn::{Torn, torn, torn_plainly};
 import long_detour::look::tail_lamp::{behind_glass, behind_tall_glass};
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
+import long_detour::look::sums::power;
 
 struct Car {
     @builtin(position) position: vec4<f32>,
@@ -176,7 +177,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         let thread = weave(in.on.xyz, in.world_normal, pixel);
         pbr.N = normalize(pbr.N + thread.xyz);
         // Loose fibres catch the light round the edge.
-        let fuzz = 1.0 + 1.6 * pow(1.0 - facing, 3.0);
+        let fuzz = 1.0 + 1.6 * power(1.0 - facing, 3.0);
         pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * (1.15 - 0.6 * thread.w) * fuzz, pbr.material.base_color.a);
         pbr.material.perceptual_roughness = 1.0;
         pbr.material.reflectance = vec3<f32>(0.08);
@@ -313,7 +314,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
             let there = seen(r, over);
             pbr.specular_occlusion = 1.0 - there.a;
             // The clear coat mirrors like glass. Below it the flakes do, in their own colour.
-            let coat = pbr.material.clearcoat * (0.04 + 0.96 * pow(1.0 - max(dot(facing_out, pbr.V), 0.0), 5.0));
+            let coat = pbr.material.clearcoat * (0.04 + 0.96 * power(1.0 - max(dot(facing_out, pbr.V), 0.0), 5.0));
             let metal = pbr.material.metallic * (1.0 - coat) * (1.0 - 0.5 * pbr.material.perceptual_roughness);
             mirrors = there.rgb * (coat + metal * pbr.material.base_color.rgb);
         } else {

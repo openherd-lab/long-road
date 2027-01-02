@@ -38,7 +38,7 @@ mkdir dist
   --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue \
   --enable-call-indirect-overlong ${NAMES:+-g} -o dist/game.wasm dist/game_bg.wasm
 mv dist/game.wasm dist/game_bg.wasm
-cp web/index.html web/icon.svg web/beside.js web/later.js web/unpack.js web/again.js web/quality.js web/front.js web/front.css web/moves.js web/screens.js web/parts.js web/cars.js web/menu.js web/map.js web/jump.js web/land.js web/been.js web/names.js web/pace.js web/pacer.js web/share.js web/pipelines.js web/reuse.js web/smooth.js web/frames.js web/card.js web/meter.js web/bench.js web/scenes.js web/sound.js web/keep.js web/looks.js web/rumble.js web/touch.js web/words.js web/sound-worklet.js "$out/sound.wasm" "$out/unpack.wasm" crates/sound/revs/*.revs dist/
+cp web/index.html web/icon.svg web/beside.js web/later.js web/lost.js web/unpack.js web/again.js web/quality.js web/front.js web/front.css web/moves.js web/screens.js web/parts.js web/cars.js web/menu.js web/map.js web/jump.js web/land.js web/been.js web/names.js web/pace.js web/pacer.js web/share.js web/pipelines.js web/reuse.js web/smooth.js web/frames.js web/card.js web/meter.js web/bench.js web/scenes.js web/sound.js web/keep.js web/looks.js web/rumble.js web/touch.js web/words.js web/sound-worklet.js "$out/sound.wasm" "$out/unpack.wasm" crates/sound/revs/*.revs dist/
 miles=$(find crates/road/src/miles -name 'mile_*.rs' | wc -l | tr -d ' ')
 sed -i.bak "s/MILES = 3;/MILES = $miles;/" dist/scenes.js && rm dist/scenes.js.bak
 size=$(wc -c < dist/game_bg.wasm)

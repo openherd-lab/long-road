@@ -1,5 +1,6 @@
 // The photographs of the ground, and how they are laid over each other: for ground.wesl and track.wesl.
 import long_detour::look::light::hash;
+import long_detour::look::sums::power;
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var colours: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var colours_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var bumps: texture_2d_array<f32>;
@@ -58,7 +59,7 @@ fn rings(p: vec2<f32>, many: f32, fade: f32, now: f32) -> vec2<f32> {
         let away = q - cell - vec2<f32>(hash(cell + turn * 3.1), hash(cell + turn * 5.7 + 41.0));
         let far = length(away);
         let behind = far - age * 1.25;
-        sum += away / max(far, 0.02) * sin(behind * 44.0) * exp(-behind * behind * 90.0) * pow(1.0 - age, fade) * (1.0 - 0.8 * drop);
+        sum += away / max(far, 0.02) * sin(behind * 44.0) * exp(-behind * behind * 90.0) * power(1.0 - age, fade) * (1.0 - 0.8 * drop);
     }
     return sum;
 }

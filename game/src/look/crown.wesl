@@ -2,6 +2,7 @@
 // become the other: how it's lit and shaded, how it sways, and where one takes over.
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 import long_detour::look::light::{dull, SUN, sun_light, PI, sky_light, lamps, weather};
+import long_detour::look::sums::power;
 
 /// `leaf`: how much light comes through one; the photograph's size in pixels; 1 for grass, 0.25 for
 /// bushes. `crown`: the middle's height, half its width and half its height, and the plant's height.
@@ -113,7 +114,7 @@ fn facing(n: vec3<f32>, V: vec3<f32>, passes: f32, wood: f32) -> vec3<f32> {
     let nl = dot(n, SUN);
     let front = mix(max(nl * 0.7 + 0.3, 0.0), max(nl, 0.0), wood);
     let into = max(dot(-V, SUN), 0.0);
-    let through = passes * (0.45 + 3.4 * pow(into, 3.0)) * (1.0 - wood);
+    let through = passes * (0.45 + 3.4 * power(into, 3.0)) * (1.0 - wood);
     return front + through * vec3<f32>(1.12, 1.05, 0.62);
 }
 
