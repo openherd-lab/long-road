@@ -74,15 +74,19 @@ const fn one(what: What, at: f32, lateral: f32) -> Row {
     row(what, at, at, lateral)
 }
 
+/// What hides all that's behind it: see `hides.rs`.
+pub const STAND: Row = row(What::Stand(behind::ROWS), -328.0, 336.0, behind::FRONT);
+pub const GARAGES: Row = row(What::Garages, -320.0, 144.0, 23.0);
+
 /// The start and finish straight. The start line is at 0.
 pub const STRAIGHT: &[Row] = &[
     row(What::Rail, -440.0, 340.0, -12.0),
     row(What::Fence, -440.0, 340.0, -12.5),
     row(What::Net, -440.0, 340.0, -12.5),
-    row(What::Stand(behind::ROWS), -328.0, 336.0, behind::FRONT),
+    STAND,
     row(What::PitLane, -320.0, 264.0, 10.0),
     row(What::PitWall, -320.0, 264.0, 10.0),
-    row(What::Garages, -320.0, 144.0, 23.0),
+    GARAGES,
     row(What::Rail, 264.0, 344.0, 13.0),
     row(What::Fence, 264.0, 344.0, 13.5),
     row(What::Net, 264.0, 344.0, 13.5),

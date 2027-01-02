@@ -176,6 +176,19 @@ pub struct Coming {
     cars: parked::Look,
 }
 
+impl Coming {
+    /// Whether all of the stand and the garages is up.
+    pub fn has_straight(&self) -> bool {
+        let stretches = (place::STAND.from / place::STRETCH).floor() as i32
+            ..(place::STAND.to / place::STRETCH).ceil() as i32;
+        let up = self.parts.iter().filter(|(part, there)| {
+            matches!(part, Part::Built(place::Which::Solid(i)) if stretches.contains(i))
+                && !there.is_empty()
+        });
+        up.count() == stretches.len()
+    }
+}
+
 pub fn plan(
     mut commands: Commands,
     track: Res<TheTrack>,

@@ -159,8 +159,8 @@ pub fn tag(slot: usize, part: Part, bent: bool) -> MeshTag {
     MeshTag::new((slot as u32 + 1) | ((part as u32) << 8) | whole)
 }
 
-/// The same, without these pieces of its nose: see `dents/brittle.rs`.
-pub fn without(MeshTag { value, .. }: MeshTag, snapped: [bool; 3]) -> MeshTag {
+/// The same, without these pieces of its nose and its wings: see `dents/brittle.rs`.
+pub fn without(MeshTag { value, .. }: MeshTag, snapped: [bool; 5]) -> MeshTag {
     let bits = snapped.iter().enumerate();
     MeshTag::new(bits.fold(value, |tag, (i, off)| tag | u32::from(*off) << (17 + i)))
 }
