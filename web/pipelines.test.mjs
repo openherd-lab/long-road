@@ -16,6 +16,7 @@ globalThis.GPUDevice = class {};
 GPUDevice.prototype.createRenderPipelineAsync = compile;
 GPUDevice.prototype.createComputePipelineAsync = compile;
 GPUDevice.prototype.createComputePipeline = what => ({ whole: what.label });
+GPUDevice.prototype.createRenderPipeline = what => ({ whole: what.label });
 globalThis.window = globalThis;
 const heard = new EventTarget();
 globalThis.addEventListener = heard.addEventListener.bind(heard);
@@ -39,6 +40,12 @@ test('all at once behind the loading page, then one at a time, the needed ones f
   assert.deepEqual(names(), []);
   for (const one of first) pass.setPipeline(one);
   assert.deepEqual(names(), ['a', 'b', 'c', 'd']);
+  // Without this one the whole picture is black, so the road waits for it, drawn or not.
+  ask('light_shafts_composite_pipeline');
+  assert.equal(given.length, 5);
+  for (const one of given.splice(0, 4)) one.done();
+  await new Promise(done => setTimeout(done, 400));
+  assert.ok(!shows);
   for (const one of given.splice(0)) one.done();
   await ready;
 
@@ -129,4 +136,11 @@ test('while you drive, the graphics card meets one of the mirror\'s shaders, and
   }
   assert.equal(frame(mirror), 3);
   assert.equal(frame(await shaders(1, 'tonemapping pipeline', 'blit pipeline')), 2);
+});
+
+test('what hands on the whole picture is never left out of it', async () => {
+  const before = given.length;
+  const [shafts] = ask('light_shafts_composite_pipeline');
+  assert.deepEqual(shafts, { whole: 'light_shafts_composite_pipeline' });
+  assert.equal(given.length, before);
 });

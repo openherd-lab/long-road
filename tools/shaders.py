@@ -3,7 +3,7 @@
 
     python3 tools/shaders.py
 
-Joins light, skins, track and ground from game/src/look into one file, each way the game puts them
+Joins sums, light, skins, track and ground from game/src/look into one file, each way the game puts them
 together (the long road, the race track in a browser, the race track on a computer of its own), with
 stand-ins for what's Bevy's, and has naga check it. The first time it builds naga, which takes minutes.
 It doesn't show whether the picture is right, nor whether the stand-ins still are like Bevy's.
@@ -85,7 +85,7 @@ def chosen(text, on):
 
 def joined(on, clouds):
     whole = ("enable wgpu_binding_array;\n" if clouds == MANY else "") + BEVY + clouds
-    for name in ("light", "skins", "track", "ground"):
+    for name in ("sums", "light", "skins", "track", "ground"):
         if name == "track" and "TRACK" not in on:
             continue
         text = re.sub(r"//[^\n]*", "", (LOOK / f"{name}.wesl").read_text())
