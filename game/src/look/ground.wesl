@@ -4,7 +4,7 @@ import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, g
 import long_detour::look::light::{SUN, sun_light, shadows_end, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, cloud, weather, lamps};
 
 import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler, mirror, ASPHALT, WORN, GRASS, GRAVEL, ROCK, LITTER, Skin, noise, slope, rings, skin, blend, raised};
-@if(!TRACK) import long_detour::look::meadow::matted;
+@if(!TRACK) import long_detour::look::meadow::{matted, overgrown};
 import long_detour::look::sums::{halfway, power, squared};
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, clouds};
 
@@ -124,6 +124,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             land = blend(land, litter, under);
             grassy *= 1.0 - under * 0.6;
         }
+        @if(!TRACK) { land.c = overgrown(land.c, p, dist, side, 1.0 - 0.55 * leafy, tufts); }
         let steep = smoothstep(0.80, 0.66, N.y + (small - 0.5) * 0.16);
         if (steep > 0.0) {
             land = blend(land, skin(ROCK, p, px, py, 0.16), steep);

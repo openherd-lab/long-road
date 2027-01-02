@@ -58,7 +58,8 @@ fn vertex(packed: Vertex) -> Lit {
     p.x += lean.x;
     p.z += lean.y;
     if (grass) {
-        p.y -= pressed(p.xyz, foot, wide);
+        // Further off they stand deeper: under their round feet one would see the sky on a ridge.
+        p.y -= pressed(p.xyz, foot, wide) + 0.09 * smoothstep(14.0, 34.0, off);
     } else if (leaf.w > 0.1) {
         p = vec4<f32>(gives_way(p.xyz, world[3].xyz), 1.0);
     }
@@ -143,7 +144,12 @@ fn needle(in: Lit, pw: mat2x3<f32>, pt: mat2x2<f32>, found: vec3<f32>) -> Needle
 /// a pixel nothing can fade, and a foot that does ends in a straight line above the ground: there
 /// each strand comes out of the ground by itself, one a little higher than the next.
 fn rooted(up: f32, along: f32) -> f32 {
-    @if(FOUR_SAMPLES) { return smoothstep(0.0, 0.22, up) * 0.75 + 0.25; }
+    @if(FOUR_SAMPLES) {
+        // From afar it's one solid piece. So it's round below, as what grows in a ring is, and uneven.
+        let off = fract(along * 4.0) * 2.0 - 1.0;
+        let foot = 0.34 * off * off + 0.10 * abs(fract(along * 41.0) * 2.0 - 1.0) + 0.07 * abs(fract(along * 97.0) * 2.0 - 1.0);
+        return smoothstep(0.0, 0.30, up - foot);
+    }
     @else {
         let strand = along * 210.0 + sin(along * 97.0) * 2.0;
         let own = fract(sin(floor(strand) * 12.9898) * 43758.547);
