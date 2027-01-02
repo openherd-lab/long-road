@@ -163,8 +163,8 @@ window.cancelAnimationFrame = number => {
  * wrong. Frames alone won't do: a browser without the screen's limit went through a dozen before the game had
  * asked for its first shader, and then the picture stayed empty.
  */
-const complete = (calm, frames = 12) => {
-  const end = performance.now() + 60_000;
+const complete = (calm, frames = 12, longest = 60_000) => {
+  const end = performance.now() + longest;
   let [since, count] = [performance.now(), 0];
   return new Promise(done => {
     next(function look() {
@@ -186,13 +186,14 @@ export async function settled() {
 
 /**
  * For a new place, while the picture is dark: nobody sees it stand still, so the card may meet everything at
- * once that's drawn there, the mirror's shaders too. Resolves once nothing is missing.
+ * once that's drawn there, the mirror's shaders too. Resolves once nothing is missing, or after `longest`
+ * milliseconds: then it's light, and the rest comes one at a time.
  */
-window.longDetourAllAtOnce = async () => {
+window.longDetourAllAtOnce = async longest => {
   if (loading || hurries) return;
   hurries = true;
   for (const later of [...urgent]) go(later);
-  await complete(100, 4);
+  await complete(100, 4, longest);
   hurries = false;
   fill();
 };

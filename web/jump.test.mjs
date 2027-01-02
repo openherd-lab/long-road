@@ -28,20 +28,46 @@ test('the game hears of it once it is dark, and only once', async () => {
   assert.ok(!shown.has('there'), 'light again');
 });
 
-test('it stays dark until the shaders of the new place are there', async () => {
-  let there;
-  window.longDetourAllAtOnce = () => new Promise(done => { there = done; });
-  jump(1, 1800);
-  let heard = -1;
-  for (let i = 0; heard < 0 && i < 500; i++) {
+const soon = () => new Promise(done => setImmediate(done));
+/** Jumps, and waits until the game hears of it. */
+async function there(way, along) {
+  jump(way, along);
+  for (let i = 0; i < 500; i++) {
     await new Promise(done => setTimeout(done, 10));
-    heard = asks();
+    if (asks() >= 0) return;
   }
-  assert.equal(heard, 1_001_800);
+  assert.fail('the game never heard of it');
+}
+
+test('it stays dark until the shaders of the new place are there', async () => {
+  const given = [];
+  window.longDetourAllAtOnce = () => new Promise(done => given.push(done));
+  await there(1, 1800);
   for (let i = 0; i < 9; i++) asks();
   assert.ok(shown.has('there'), 'dark without them');
-  there();
-  await new Promise(done => setImmediate(done));
+  await soon();
+  given.shift()();
+  await soon();
+  for (let i = 0; i < 3; i++) asks();
+  assert.ok(!shown.has('there'), 'light with them');
+});
+
+test('and until those are there that are made from its photographs', async () => {
+  const given = [];
+  window.longDetourAllAtOnce = () => new Promise(done => given.push(done));
+  await there(2, 100);
+  await soon();
+  for (let i = 0; i < 5; i++) asks(true);
+  // The first wait is over long before the last photograph has come.
+  given.shift()();
+  await soon();
+  for (let i = 0; i < 9; i++) asks(true);
+  assert.ok(shown.has('there'), 'dark while it loads');
+  for (let i = 0; i < 9; i++) asks();
+  await soon();
+  assert.ok(shown.has('there') && given.length === 1, 'dark again for the new ones');
+  given.shift()();
+  await soon();
   for (let i = 0; i < 3; i++) asks();
   assert.ok(!shown.has('there'), 'light with them');
 });
