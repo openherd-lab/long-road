@@ -1,0 +1,4 @@
+build firtips1
+f1250 at=1250&quality=normal
+f3300 at=3300&quality=normal&try=beside&cam=0,1.6,0,-25,8
+f700low at=700&quality=low
