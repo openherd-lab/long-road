@@ -2,6 +2,7 @@
 
 use super::side::off_road;
 use crate::look::grid::Grid;
+use bevy::prelude::*;
 use road::Road;
 
 /// Everything asked for lies on a grid of so many metres, so what's kept is exactly what was asked.
@@ -28,4 +29,12 @@ impl Known {
         let side = self.sides.at(square(x, z));
         *side.get_or_insert_with(|| off_road(road, x, z))
     }
+}
+
+/// A drive's gravel is the shader's work: it's finer than the strip's points.
+pub fn on_drive(road: &Road, p: Vec3) -> bool {
+    let beside = road
+        .placed(road.index_of(p.z))
+        .beside_drive([p.xz()].into_iter());
+    beside.is_some_and(|all| all[0].x.abs() < 2.0)
 }

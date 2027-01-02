@@ -138,9 +138,10 @@ impl Lie {
         (n / 14.0f32).min(1.0)
     }
 
-    pub fn plant(&mut self, road: &Road, index: i64) {
+    /// Knows a mile's trees from now on. Says whether it hadn't before: that takes a while.
+    pub fn plant(&mut self, road: &Road, index: i64) -> bool {
         if !self.planted.insert(index) {
-            return;
+            return false;
         }
         let mile = road.placed(index);
         for prop in mile.props() {
@@ -160,6 +161,7 @@ impl Lie {
                 }
             }
         }
+        true
     }
 
     pub fn forget(&mut self, past_z: f32) {
