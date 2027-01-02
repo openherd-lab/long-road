@@ -1,0 +1,6 @@
+build pine2
+p2960 at=2960&quality=normal
+p2000 at=2000&quality=normal
+p2960low at=2960&quality=low
+p1200 at=1200&quality=normal
+night at=2960&light=night&quality=normal
