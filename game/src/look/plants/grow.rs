@@ -139,8 +139,8 @@ fn conifer(variety: f32, light: f32) -> usize {
     } else {
         [0, 1, 1, 2]
     };
-    // In the open every other pine is an old, broad one. In a wood they grow slender.
-    if light > 0.5 && variety < 0.125 {
+    // In the open three pines in ten are old, broad ones. In a wood they grow slender.
+    if light > 0.5 && variety < 0.075 {
         OLD_PINE
     } else {
         PINE + firs[which]
@@ -322,7 +322,18 @@ impl<'a> Plot<'a> {
         // Where the ground is drawn, which may be coarser than the land.
         let ground = lie.drawn(p.x, p.z).map_or(p.y, |(height, _)| height);
         let p = p.with_y(ground - 0.05 - stem);
-        self.stand(species, p, (prop.scale, prop.yaw), (tint, [sun, foot, top]));
+        // Old pines had long to grow apart: no two are the same height.
+        let old = if species == OLD_PINE {
+            0.78 + 0.4 * unit(i as u32, 78)
+        } else {
+            1.0
+        };
+        self.stand(
+            species,
+            p,
+            (prop.scale * old, prop.yaw),
+            (tint, [sun, foot, top]),
+        );
     }
 
     /// Puts it there just so: its size and which way it's turned, its tint in hundredths, and how much

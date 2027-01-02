@@ -8,7 +8,7 @@ import far
 from bake import bleed
 from fine import boughs,needles
 from scan import fewer
-import twigs
+import twigs,pines
 # NAME: (what the leaves' and the wood's meshes are called, at most so many triangles of each)
 TREES=dict(birch=('grown','',0,0),birch2=('grown','',0,0),
  fir=('Christmas tree_2_LOD1_Brunches_Mat_0','Christmas tree_2_LOD1_Bark_Mat_0',3000,500),
@@ -58,7 +58,9 @@ if name.startswith('birch'):
     I=twigs.company(P,I);V,VN,VI,joints=twigs.grow(P[I.reshape(-1,6)[:,[0,1,2,5]]].reshape(-1,3),Q);P,N,T,I=twigs.hung(P,N,T,I,joints,name);print('twigs',len(VI)//18,'leaves',len(I)//6)
     J=np.concatenate([J,VI+len(Q)]).astype('u4');tone=np.vstack([tone,np.tile(tone[Q[:,1].argmax()]*.22,(len(V),1))]);QT=np.vstack([QT,np.zeros((len(V),2),'f4')]);Q=np.vstack([Q,V]).astype('f4');QN=np.vstack([QN,VN]).astype('f4')
 if name=='pine2':
+    push=pines.bent(Q,J);P[:,[0,2]]+=push(P[:,1]);Q[:,[0,2]]+=push(Q[:,1]);I=pines.opened(P,I)
     edges=Q[J.reshape(-1,3)];wood=np.concatenate([edges[:,0]*(1-t)+edges[:,1]*t for t in(0,.33,.67)]);many=len(I);I=twigs.joined(P,I,wood,.35);print('loose',(many-len(I))//6,'of',many//6)
+    P,N,T,I=pines.tufted(P,N,T,I,np.asarray(picture(lm).convert('RGBA'))[...,3]/255)
 if name in('fir','fir2'):
     # the game makes them nearly twice as tall, and a trunk would grow as thick as an oak's
     for y in np.arange(0,H,.25):
@@ -70,7 +72,7 @@ low=np.floor(T.min(0));T=T-low;lo,hi=T[I].min(0),T[I].max(0);im=picture(lm).conv
 T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);firs=name in('fir','fir2','young')
 a=np.asarray(im.crop(box).resize((1536,1536) if firs else (2048,2048) if name.startswith("pine") else (1024,1024) if leaves=="grown" else (768,768),Image.LANCZOS),'f4')/255
 if firs: a=boughs(a)
-if name.startswith('pine'): a=needles(a);a[...,:3]*=[.86,.92,.98] # bluer than a fir
+if name.startswith('pine'): a=needles(a,bold=2 if name=='pine2' else 1);a[...,:3]*=[.86,.92,.98] # bluer than a fir
 # an evening's green, not a toy's
 if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74];grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.62)*[.85,.98,.925]
 if name.startswith('birch'): grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.70)*[.86,.91,.89]

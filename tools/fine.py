@@ -54,10 +54,11 @@ def boughs(a,size=1024,seed=7):
     # the single twig stays as it is
     lone=np.asarray(Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1'),'RGBA').resize((W,W),Image.LANCZOS),'f4')/255;v,u=np.mgrid[0:W,0:W]/W;k=(u<.155)&(v<.45);lone[...,:3]*=lone[...,3:];out[k]=lone[k]
     o=out.reshape(size,2,size,2,4).mean((1,3));o[...,:3]/=np.maximum(o[...,3:],1e-4);return np.clip(o,0,1)
-def needles(a,seed=3):
+def needles(a,seed=3,bold=1):
     """A pine's tufts with single needles at their edge. `a`: the boughs' picture, RGBA 0 to 1, 2048 across, where each
     tuft is a smooth oval with needles only painted on, like a leaf. Its edge is worn back, and needles reach out again
-    to about where it was. Returns it half as large."""
+    to about where it was. `bold`: how much longer and thicker than a tree needs that is small on the screen. Returns it
+    half as large."""
     import cv2
     R=np.random.default_rng(seed);n=a.shape[0]*2;p=a.astype('f4').copy();p[...,:3]*=p[...,3:];p=cv2.resize(p,(n,n),interpolation=cv2.INTER_LINEAR)
     on=p[...,3]>.5;c=np.clip(p[...,:3]/np.maximum(p[...,3:],.02),0,1);green=c[...,1]>c[...,0]*1.03
@@ -66,14 +67,14 @@ def needles(a,seed=3):
     inside=cv2.distanceTransform(leaf.astype('u1'),cv2.DIST_L2,5);room=cv2.dilate(on.astype('u1'),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(25,25)))
     # how far it's worn back differs from place to place, so that no smaller oval is left
     rough=cv2.GaussianBlur(R.random(leaf.shape).astype('f4'),(0,0),6);rough=(rough-rough.mean())/rough.std()
-    stays=wood|(leaf&(inside>14+6*rough));out=np.dstack([c*stays[...,None],stays]).astype('f4')
-    soft=cv2.GaussianBlur(leaf.astype('f4'),(0,0),12);gy,gx=np.gradient(soft);y,x=np.nonzero(leaf&(inside>12)&(inside<40))
+    stays=wood|(leaf&(inside>14*bold+6*rough));out=np.dstack([c*stays[...,None],stays]).astype('f4')
+    soft=cv2.GaussianBlur(leaf.astype('f4'),(0,0),12);gy,gx=np.gradient(soft);y,x=np.nonzero(leaf&(inside>12*bold)&(inside<40*bold))
     # those further in lie below, in the tuft's own shade; the outer ones catch the light
-    some=R.permutation(len(y))[:int(len(y)*.034)];some=some[np.argsort(-inside[y[some],x[some]])]
+    some=R.permutation(len(y))[:int(len(y)*.034/bold)];some=some[np.argsort(-inside[y[some],x[some]])]
     for j,i in zip(y[some],x[some]):
         way=-np.array([gx[j,i],gy[j,i]])
         if np.hypot(*way)<1e-4: continue
-        turn=np.arctan2(way[1],way[0])+R.normal(0,.45);long=inside[j,i]+R.uniform(-8,20);out_there=np.clip((long-inside[j,i]+8)/28,0,1);tone=np.clip(c[j,i]*(.5+.85*out_there+.25*(40-inside[j,i])/28)*R.uniform(.8,1.2),0,1)
-        v,u=max(j-64,0),max(i-64,0)
-        cv2.line(out[v:j+64,u:i+64],(int(i-u),int(j-v)),(int(i-u+np.cos(turn)*long),int(j-v+np.sin(turn)*long)),(*map(float,tone),1.),2 if R.random()<.6 else 3)
+        turn=np.arctan2(way[1],way[0])+R.normal(0,.45);long=inside[j,i]+R.uniform(-8*bold,20);out_there=np.clip((long-inside[j,i]+8)/28,0,1);tone=np.clip(c[j,i]*(.5+.85*out_there+.25*(40-inside[j,i])/28)*R.uniform(.8,1.2),0,1)
+        v,u=max(j-140,0),max(i-140,0)
+        cv2.line(out[v:j+140,u:i+140],(int(i-u),int(j-v)),(int(i-u+np.cos(turn)*long),int(j-v+np.sin(turn)*long)),(*map(float,tone),1.),round((2 if R.random()<.6 else 3)*bold))
     out*=room[...,None];k=4;o=out.reshape(n//k,k,n//k,k,4).mean((1,3));o[...,:3]/=np.maximum(o[...,3:],1e-4);return np.clip(o,0,1)
