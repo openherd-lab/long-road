@@ -1,0 +1,5 @@
+build boughs1
+b700 at=700&quality=normal
+b1750 at=1750&quality=normal&try=beside&cam=0,1.6,0,-40,4
+b2960low at=2960&quality=low
+t850 place=track&car=racer&at=850&quality=normal
