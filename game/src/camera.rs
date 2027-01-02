@@ -9,6 +9,7 @@ mod view;
 pub use view::View;
 
 use crate::{
+    car_body::seat,
     drive::{Drive, DriveSet},
     world::TheRoad,
 };
@@ -190,7 +191,7 @@ impl Rig {
                 (place, fov)
             }
             View::Bonnet => {
-                let eye = pose.transform_point(Vec3::new(0.0, 1.12, -0.35));
+                let eye = pose.transform_point(seat().bonnet);
                 let mut place =
                     Transform::from_translation(eye + shake).with_rotation(pose.rotation);
                 // Into the bend, as a driver looks.

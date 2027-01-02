@@ -17,6 +17,8 @@ pub struct Seat {
     /// Their eyes, and where their feet would be if they stood up.
     pub eye: Vec3,
     pub feet: Vec3,
+    /// Where the camera on the bonnet is: before the windscreen, or just over it.
+    pub bonnet: Vec3,
     /// The middle of the steering wheel, how far it leans towards them, and how large it is.
     wheel: Vec3,
     lean: f32,
@@ -25,10 +27,14 @@ pub struct Seat {
     pub knees: f32,
 }
 
+/// Right for every low car.
+const OVER: Vec3 = Vec3::new(0.0, 1.12, -0.35);
+
 /// In the coupe made in code, which others drive too.
 pub const OURS: Seat = Seat {
     eye: Vec3::new(-0.33, 1.085, 0.17),
     feet: Vec3::new(-0.33, -0.51, 0.04),
+    bonnet: OVER,
     wheel: Vec3::new(-0.33, 0.905, -0.10),
     lean: -0.42,
     rim: RIM,
@@ -38,6 +44,7 @@ pub const OURS: Seat = Seat {
 const IRONVALE: Seat = Seat {
     eye: Vec3::new(-0.3635, 0.965, 0.17),
     feet: Vec3::new(-0.3635, -0.63, 0.04),
+    bonnet: OVER,
     wheel: Vec3::new(-0.3635, 0.7085, -0.103),
     lean: -0.452,
     rim: 0.170,
@@ -47,6 +54,7 @@ const IRONVALE: Seat = Seat {
 const HOWL: Seat = Seat {
     eye: Vec3::new(-0.3147, 1.0, -0.02),
     feet: Vec3::new(-0.3147, -0.60, -0.12),
+    bonnet: Vec3::new(0.0, 1.24, -0.72),
     wheel: Vec3::new(-0.3147, 0.766, -0.416),
     lean: -0.2618,
     rim: 0.170,
@@ -56,6 +64,7 @@ const HOWL: Seat = Seat {
 const RACER: Seat = Seat {
     eye: Vec3::new(-0.35, 0.87, 0.25),
     feet: Vec3::new(-0.35, -0.72, 0.1),
+    bonnet: OVER,
     wheel: Vec3::new(-0.35, 0.625, -0.27),
     lean: -0.3,
     rim: 0.15,
@@ -162,6 +171,7 @@ pub fn handle(drive: Res<Drive>, mut wheel: Single<&mut Transform, With<Steering
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::car_body::packed::Packed;
 
     #[test]
     fn the_wheel_turns_the_way_the_car_does() {
@@ -172,6 +182,29 @@ mod tests {
             assert!((seat.turned(0.0).rotation * Vec3::Z).dot(seat.eye - seat.wheel) > 0.0);
             // Below the eyes: it doesn't hide the road.
             assert!(top.y + 0.02 < seat.eye.y);
+        }
+    }
+
+    /// The pickup's cab is high and far ahead: its roof once covered half the picture.
+    #[test]
+    fn the_camera_on_the_bonnet_is_outside() {
+        let cars: [(Seat, &'static [u8]); 3] = [
+            (HOWL, include_bytes!("../../assets/car/howl.bin")),
+            (IRONVALE, include_bytes!("../../assets/car/ironvale.bin")),
+            (RACER, include_bytes!("../../assets/car/racer.bin")),
+        ];
+        for (seat, file) in cars {
+            let (mut packed, eye) = (Packed(file), seat.bonnet);
+            // The body, before the wheels, the doors and what's under them.
+            for _ in 0..4 {
+                let near = packed
+                    .shape()
+                    .positions
+                    .into_iter()
+                    .filter(|p| p[0].abs() < 0.35 && (p[2] - eye.z).abs() < 0.08);
+                let top = near.map(|p| p[1]).fold(0.0, f32::max);
+                assert!(top + 0.03 < eye.y, "{top} m high at {eye}");
+            }
         }
     }
 }
