@@ -32,9 +32,9 @@ const CARS: usize = 1 + ::traffic::COUNT;
 const SLOTS: usize = CARS + MOST_FALLEN;
 
 const VEC4: usize = 16;
-/// What comes before the points: the two corners of the grid, what the windows need to know, and how
-/// dirty your car is.
-const HEAD: usize = 4;
+/// What comes before the points: the two corners of the grid, what the windows need to know, how
+/// dirty your car is, and from where each side of what it mirrors was drawn.
+const HEAD: usize = 4 + 6;
 const BINDING: u32 = 100;
 
 /// What cars are painted and made of.
@@ -126,10 +126,12 @@ impl Bends {
         queue.write_buffer(&self.buffer, (3 * VEC4) as u64, dirt.as_flattened());
     }
 
-    /// Tells your car which way it looks, for what it mirrors: see surroundings.rs.
-    pub fn head(&self, queue: &RenderQueue, ahead: Vec2) {
+    /// Tells your car which way it looks, and from where each side of what it mirrors was drawn: see
+    /// surroundings.rs.
+    pub fn head(&self, queue: &RenderQueue, ahead: Vec2, drawn: &[Vec4; 6]) {
         let ahead = ahead.to_array().map(f32::to_le_bytes);
         queue.write_buffer(&self.buffer, (3 * VEC4 + 8) as u64, ahead.as_flattened());
+        queue.write_buffer(&self.buffer, (4 * VEC4) as u64, &bytes(drawn));
     }
 
     pub fn cube(&self) -> &Texture {
