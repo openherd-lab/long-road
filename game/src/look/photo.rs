@@ -262,12 +262,17 @@ fn stretch(counts: &[usize; 256], cut: f32, wanted: f32) -> f32 {
 
 /// Several pictures side by side.
 pub fn atlas(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
-    let (w, h, mut data) = unpack_small(webp, Kind::whole(true), |w, h| tiles.levels(w, h));
-    let levels = tiles.levels(w, h);
-    if tiles.cut > 0.0 {
-        tiles.keep_leaves(w, h, levels, &mut data);
-    }
-    let mut image = image(w, h, 1, data, Kind::whole(true), levels);
+    spread(webp, tiles, Kind::whole(true))
+}
+
+/// The same for whole plants from afar, squeezed. Their leaves are too small there for what a block loses.
+pub fn afar(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
+    spread(webp, tiles, Kind::solid(true))
+}
+
+fn spread(webp: &[u8], tiles: Tiles, kind: Kind) -> (Image, Vec2) {
+    let (w, h, data) = unpack_small(webp, kind, |w, h| tiles.levels(w, h));
+    let mut image = image(w, h, 1, data, kind, tiles.levels(w, h));
     image.sampler = sampler(false, 1);
     (image, Vec2::new(w as f32, h as f32))
 }
