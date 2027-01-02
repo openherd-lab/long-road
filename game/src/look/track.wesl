@@ -76,8 +76,9 @@ fn mown(c: vec3<f32>, high: f32, p: vec2<f32>, medium: f32, dist: f32, wide: f32
     // Their dark feet and bright tips, and finer ones between them. Blades near us have their own.
     let fine = 1.0 - smoothstep(0.15, 0.40, wide);
     let tufts = ((bunch - 0.5) * 0.8 * near + (noise(p * 2.1 + 3.0) - 0.5) * 0.7 * fine) * smoothstep(14.0, 28.0, dist);
-    // Up close the photograph's own blades: dark between them, pale where they stand up.
-    let blades = (smoothstep(0.15, 0.85, high) - 0.5) * 1.5 * (1.0 - smoothstep(0.012, 0.06, wide));
+    // The photograph's own blades: dark between them, pale where they stand up. 0.41 is its mean, so the turf is
+    // as light as before. It's filtered as it's read: the blades fade by themselves as they get small.
+    let blades = clamp((high - 0.41) * mix(4.0, 7.0, smoothstep(6.0, 20.0, dist)), -0.7, 0.9);
     let patchy = noise(p * 0.42 + 17.0) * 0.45 + noise(p * 1.15 + 5.0) * 0.27 + bunch * 0.16 * near + medium * 0.12 + 0.08 * (1.0 - near);
     // From afar the patches run together, or a bank looks like a cow's hide: what's left are broad, soft ones.
     let broad = 0.22 + 0.55 * (noise(p * 0.06 + 51.0) - 0.5);
