@@ -12,6 +12,8 @@ pub const APART: f32 = 6.8;
 const CLEAR: f32 = 26.0;
 const BEHIND: f32 = 11.5;
 const FURTHEST: f32 = 15.0;
+/// So many metres of it are its first rows.
+const FIRST: f32 = 16.0;
 /// How deep the wood is where it stands beside the track; and past what nobody sees any more of it.
 const DEEP: f32 = 45.0;
 const HIDDEN: f32 = 120.0;
@@ -162,9 +164,11 @@ pub fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(Tree, f32
 /// One of the wood's tall trees, `out` metres from where it begins.
 fn grown_up(p: Vec2, out: f32, by: impl Fn(u32) -> f32) -> (Tree, f32) {
     // One kind, as a planted wood has it: a dark wall. Birches of two shapes, and a few firs, in patches.
-    let firs = patches(p + 400.0, 90.0);
+    // A fir has more boughs to draw than a birch, so in the first rows there are fewer: their tips show above
+    // the birches from behind, too.
+    let firs = (patches(p + 400.0, 90.0) - 0.5) * if out < FIRST { 0.35 } else { 1.5 };
     let species = match by(6) {
-        x if x < (firs - 0.7) * 1.5 => {
+        x if x < firs => {
             if by(7) < 0.7 {
                 Tree::BareFir
             } else {
@@ -177,9 +181,9 @@ fn grown_up(p: Vec2, out: f32, by: impl Fn(u32) -> f32) -> (Tree, f32) {
     // Behind they're thin and lower: one that looked over the others would hang in the sky, its trunk too
     // thin to be seen from afar.
     // In front they go up and down by groups, as the ground is better here and worse there: all of one
-    // height, their tops are a row of lumps.
+    // height, their tops are a row of lumps. And each by itself, or a row of them is a hedge.
     let tall = if out < DEEP {
-        0.98 + 0.34 * patches(p + 2100.0, 38.0) + 0.06 * by(11)
+        0.84 + 0.34 * patches(p + 2100.0, 38.0) + 0.30 * by(11)
     } else {
         0.92
     };
