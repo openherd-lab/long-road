@@ -9,10 +9,13 @@ use bevy::{
 };
 
 const MUCH: f32 = 0.06;
+/// How steeply it dips round the middle: whole up to 0.44, and again from 0.56 on. Without any glow a rear
+/// lamp is white, so it's short.
+const STEEP: f32 = 8.0;
 
 /// Where it's so `grey`, 0 to 1. Halfway there's none, so nobody sees one kind become the other.
 pub fn at(grey: f32) -> Bloom {
-    let intensity = MUCH * (1.0 - 2.0 * grey).abs();
+    let intensity = MUCH * ((1.0 - 2.0 * grey).abs() * STEEP).min(1.0);
     if grey < 0.5 {
         return Bloom {
             intensity,
@@ -49,8 +52,9 @@ mod tests {
         let (evening, rain) = (at(0.0), at(1.0));
         assert_eq!((evening.intensity, rain.intensity), (MUCH, MUCH));
         assert!(evening.composite_mode != rain.composite_mode);
-        let (before, after) = (at(0.499), at(0.5));
+        let (before, after) = (at(0.4999), at(0.5));
         assert!(before.composite_mode == evening.composite_mode && before.intensity < 0.001);
+        assert_eq!((at(0.4).intensity, at(0.6).intensity), (MUCH, MUCH));
         assert!(after.composite_mode == rain.composite_mode && after.intensity == 0.0);
     }
 }
