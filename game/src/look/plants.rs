@@ -311,7 +311,7 @@ fn load(
                     distant,
                     shape,
                 } = plant_mesh(bin, i < BUSH);
-                let (image, far_pixels) = photo::atlas(far, photo::Tiles::plain(4, 4));
+                let (image, far_pixels) = photo::afar(far, photo::Tiles::plain(4, 4));
                 let kind = if i < BUSH { 0.0 } else { 0.25 };
                 let form = Form {
                     leaf: Vec4::new(through, of.pixels.x, of.pixels.y, kind),

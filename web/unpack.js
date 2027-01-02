@@ -18,7 +18,7 @@ const PATIENCE = 8000;
 export const copies = (name, squeezes = false) => {
   if (/sky\.webp$/.test(name)) return 0;
   if (/([_-]n|_orm|-deep)\.webp$/.test(name)) return 2;
-  const leaves = /^(verge|plants)\/|^scans\/(fern|shrub)/.test(name) && !/-bark\.webp$/.test(name);
+  const leaves = /^(verge|plants)\/|^scans\/(fern|shrub)/.test(name) && !/-(bark|far)\.webp$/.test(name);
   return squeezes && !leaves ? 5 : 1;
 };
 
