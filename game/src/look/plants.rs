@@ -246,6 +246,16 @@ struct Garden {
     mown: HashMap<i32, Vec<Entity>>,
 }
 
+/// Its sprays' name and photograph, its model, its far pictures, how deep they are, and the sprays' relief.
+type Files = (
+    &'static str,
+    &'static [u8],
+    &'static [u8],
+    &'static [u8],
+    &'static [u8],
+    &'static [u8],
+);
+
 macro_rules! plant {
     ($name:literal, $sprays:literal) => {
         (
@@ -259,18 +269,10 @@ macro_rules! plant {
     };
 }
 
-fn load(
-    mut commands: Commands,
-    skins: Res<Skins>,
-    mut images: ResMut<Assets<Image>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut leaves: ResMut<Assets<Lit<Leaves>>>,
-    mut fars: ResMut<Assets<Lit<Far>>>,
-    live: Res<Live>,
-) {
-    // Its model and the photograph of its sprays, size, how far it's a mesh, how much light its leaves let through:
-    // thick needles next to none, or a fir against the sun glows like a beech.
-    let kinds = [
+/// Its model and the photograph of its sprays, size, how far it's a mesh, how much light its leaves let through:
+/// thick needles next to none, or a fir against the sun glows like a beech.
+fn kinds() -> [(Files, f32, f32, f32); 9] {
+    [
         (plant!("pine", "pine"), 0.8, NEAR, 0.14),
         (plant!("fir", "fir"), 1.65, NEAR, 0.14),
         (plant!("fir2", "fir"), 2.1, NEAR, 0.14),
@@ -280,10 +282,21 @@ fn load(
         (plant!("pine2", "pine2"), 0.8, NEAR, 0.14),
         (plant!("shrub", "shrub"), 1.15, 42.0, 0.60),
         (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
-    ];
+    ]
+}
+
+fn load(
+    mut commands: Commands,
+    skins: Res<Skins>,
+    mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut leaves: ResMut<Assets<Lit<Leaves>>>,
+    mut fars: ResMut<Assets<Lit<Far>>>,
+    live: Res<Live>,
+) {
     let barks = barks(&mut images);
     let mut sprays = vec![];
-    let species = kinds
+    let species = kinds()
         .into_iter()
         .enumerate()
         .map(

@@ -130,6 +130,23 @@ fn around(sheet: &Sheet) -> Aabb {
     Aabb::from_min_max(low - more, high + more + Vec3::Y * 30.0)
 }
 
+/// Which pine or fir, by its `variety`, 0 to 1, and how much light it gets.
+fn conifer(variety: f32, light: f32) -> usize {
+    // One pine, then firs. Those with boughs down to the ground need light there.
+    let which = (variety * 4.0).floor().min(3.0) as usize;
+    let firs = if light > 0.5 {
+        [0, 1, 2, 2]
+    } else {
+        [0, 1, 1, 2]
+    };
+    // In the open every other pine is an old, broad one. In a wood they grow slender.
+    if light > 0.5 && variety < 0.125 {
+        OLD_PINE
+    } else {
+        PINE + firs[which]
+    }
+}
+
 /// Whether light reaches a tree's foot, 0 to 1: beside the road, and where few others stand.
 fn in_the_light(side: f32, wooded: f32) -> f32 {
     let beside = 1.0 - ((side - 16.0) / 14.0).clamp(0.0, 1.0);
@@ -201,16 +218,7 @@ impl<'a> Plot<'a> {
                     Kind::Pine => {
                         let side = off_road(road, p.x, p.z);
                         let light = in_the_light(side, lie.wooded(p.x, p.z));
-                        // One pine, then firs. Those with boughs down to the ground need light there.
-                        let which = (prop.variety * 4.0).floor().min(3.0) as usize;
-                        let firs = if light > 0.5 {
-                            [0, 1, 2, 2]
-                        } else {
-                            [0, 1, 1, 2]
-                        };
-                        // In the open every other pine is an old, broad one. In a wood they grow slender.
-                        let broad = which == 0 && light > 0.5 && prop.variety < 0.125;
-                        let species = if broad { OLD_PINE } else { PINE + firs[which] };
+                        let species = conifer(prop.variety, light);
                         self.tree(species, i, prop, p, (sun, lie), light);
                         if side > EDGE {
                             self.under(i, prop, p, (sun, lie));
