@@ -10,6 +10,7 @@ mod leaves;
 mod mow;
 mod near;
 mod sprays;
+mod steps;
 
 pub use mow::meadow;
 pub use road::noise::unit;

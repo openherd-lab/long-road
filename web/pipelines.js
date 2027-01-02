@@ -68,13 +68,18 @@ const need = later => {
 // It sends each change to the graphics card only once. Left out for lack of its shader, that change would
 // be lost for good. It's small, and asked for behind the loading page, so the game waits for it.
 const NEVER_LEFT_OUT = new Set(['sparse buffer update pipeline']);
+// These take the whole picture and hand it on. Left out, they'd hand on an empty one, and all would be
+// black until they're compiled. So the road doesn't show without them, and one that's asked for only
+// while you drive is waited for.
+const HANDS_ON = new Set(['light_shafts_composite_pipeline']);
 
 for (const kind of ['Render', 'Compute']) {
   const make = GPUDevice.prototype[`create${kind}PipelineAsync`];
   const atOnce = GPUDevice.prototype[`create${kind}Pipeline`];
   GPUDevice.prototype[`create${kind}Pipeline`] = function (what) {
     card = this.queue;
-    if (NEVER_LEFT_OUT.has(what.label)) return atOnce.call(this, what);
+    const handsOn = HANDS_ON.has(what.label);
+    if (NEVER_LEFT_OUT.has(what.label) || (handsOn && !loading)) return atOnce.call(this, what);
     const later = new Later();
     if (/mesh_pipeline/.test(what.label)) {
       later.mirrored = what.multisample?.count !== 4;
@@ -92,6 +97,7 @@ for (const kind of ['Render', 'Compute']) {
       queue.add(later);
       fill();
     }
+    if (handsOn) need(later);
     return later;
   };
 }
@@ -163,8 +169,8 @@ window.cancelAnimationFrame = number => {
  * wrong. Frames alone won't do: a browser without the screen's limit went through a dozen before the game had
  * asked for its first shader, and then the picture stayed empty.
  */
-const complete = (calm, frames = 12) => {
-  const end = performance.now() + 60_000;
+const complete = (calm, frames = 12, longest = 60_000) => {
+  const end = performance.now() + longest;
   let [since, count] = [performance.now(), 0];
   return new Promise(done => {
     next(function look() {
@@ -183,6 +189,20 @@ export async function settled() {
   loading = hurries = false;
   fill();
 }
+
+/**
+ * For a new place, while the picture is dark: nobody sees it stand still, so the card may meet everything at
+ * once that's drawn there, the mirror's shaders too. Resolves once nothing is missing, or after `longest`
+ * milliseconds: then it's light, and the rest comes one at a time.
+ */
+window.longDetourAllAtOnce = async longest => {
+  if (loading || hurries) return;
+  hurries = true;
+  for (const later of [...urgent]) go(later);
+  await complete(100, 4, longest);
+  hurries = false;
+  fill();
+};
 
 // Another graphics setting needs nearly all shaders anew. One after the other, the road and the car
 // would be missing for seconds. The game asks for them over some frames, so it takes longer to be sure.
