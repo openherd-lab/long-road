@@ -16,6 +16,8 @@ import long_detour::look::light::weather;
 
 const TURN: f32 = 6.2831853;
 const SIDES: f32 = 16.0;
+/// How soon a bough that stands out is fully lit: 1 over half widths of the crown.
+const RELIEF: f32 = 5.0;
 
 struct Seen {
     @builtin(position) position: vec4<f32>,
@@ -63,6 +65,7 @@ fn vertex(packed: Vertex) -> Seen {
     return out;
 }
 
+/// `deep`: how far it stands out of what's around it, in half widths; how open to the sky; wood.
 struct Point { colour: vec4<f32>, deep: vec3<f32>, towards: f32 }
 
 /// What's at `at` on the picture from `side`, when we stand `off` further round and at `eye`.
@@ -93,6 +96,7 @@ fn look(side: f32, off: f32, at: vec2<f32>, eye: vec2<f32>, lod: f32) -> Point {
     out.colour = textureSampleLevel(photo, photo_sampler, uv, max(lod - 0.6, 0.0));
     if (any(spot < vec2<f32>(0.0)) || any(spot > vec2<f32>(1.0))) { out.colour.a = 0.0; }
     out.deep = textureSampleLevel(deep, photo_sampler, uv, max(lod - 1.0, 0.0)).rgb;
+    out.deep.r = out.deep.r * 2.0 - 1.0 - z / half_;
     out.towards = z * c + x * s;
     return out;
 }
@@ -142,6 +146,9 @@ fn fragment(in: Seen) -> Leaf {
     let light = lit(in.world, n, V, it.deep.g, form.leaf.x, wood);
     let high = in.at.y / form.crown.w;
     let sun = in.sun.z * mix(in.sun.x, in.sun.y, smoothstep(0.1, 0.9, high)) * through_crown(q, form.crown.yz * size);
-    let c = in.tint * it.colour.rgb * (light.sun * sun + light.sky);
+    // One bough hangs before the next: the front one has the light, and between them it's dark. On average
+    // it stays as it was.
+    let stands = (clamp(it.deep.r * RELIEF, -1.0, 1.0) - 0.12) * (1.0 - wood);
+    let c = in.tint * it.colour.rgb * (light.sun * sun * (1.0 + 0.75 * stands) + light.sky * (1.0 + 0.45 * stands));
     return Leaf(vec4<f32>(exposed(hazed(c, in.world)), alpha), covers);
 }
