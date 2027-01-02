@@ -36,14 +36,6 @@
   #loading button { font: inherit; font-weight: 600; color: #14161c; background: #ffc46b; border: 0; border-radius: 8px; padding: .5em 1.2em; cursor: pointer; }
   #loading .made { position: absolute; left: var(--left); right: 24px; bottom: max(3.5vh, 16px); margin: 0; font-size: 14px; }
   progress { position: absolute; opacity: 0; }
-  /* The road rolls by. Only `transform` moves it: the browser does that by itself, and it goes on while the
-     game's first picture keeps the page busy for seconds. */
-  #message { float: left; }
-  .rolls { float: left; width: 84px; height: 3px; margin: .68em 0 0 16px; overflow: hidden; border-radius: 2px; }
-  .rolls::before { content: ''; display: block; width: 112px; height: 100%; background: repeating-linear-gradient(90deg, #ffc46b 0 16px, #0000 16px 28px); will-change: transform; animation: rolls .9s linear infinite; }
-  [hidden] + .rolls { display: none; }
-  @keyframes rolls { to { transform: translateX(-28px); } }
-  @media (prefers-reduced-motion: reduce) { .rolls::before { animation-duration: 6s; } }
   @media (orientation: portrait) { #name { width: min(calc(100vw - 48px), 460px); } #loading main { top: calc(13vh + 100px); } }
 </style>
 </head>
@@ -53,7 +45,7 @@
 <clipPath id="caps"><path d="M-9-4H1104V104H-9z"/></clipPath>
 <g clip-path="url(#caps)" stroke="currentColor" stroke-width="8" stroke-miterlimit="9"><path d="M0-9V100H48"/><path d="M0 50a50 50 0 1 1 100 0a50 50 0 1 1-100 0z" transform="translate(76)"/><path d="M0 109V0L70 100V-9" transform="translate(210)"/><path d="M88.3 17.9A50 50 0 1 0 100 53H65" transform="translate(312)"/><path d="M0 0H30A50 50 0 0 1 30 100H0Z" transform="translate(490)"/><path d="M50 0H0V100H50M0 50H43" transform="translate(604)"/><path d="M0 0H66M33 0V109" transform="translate(684)"/><path d="M0 50a50 50 0 1 1 100 0a50 50 0 1 1-100 0z" transform="translate(784)"/><path d="M0-9V66A35 34 0 0 0 70 66V-9" transform="translate(922)"/><path d="M0 109V0H33A27 27 0 0 1 33 54H0M30 54L67.5 109" transform="translate(1028)"/></g>
 <path class="road" pathLength="1" d="M-4 136H749a17 17 0 0 0 17-17V50a68 68 0 0 1 136 0V119a17 17 0 0 0 17 17H1098.5"/><path class="road done" pathLength="1" d="M-4 136H749a17 17 0 0 0 17-17V50a68 68 0 0 1 136 0V119a17 17 0 0 0 17 17H1098.5"/></svg></h1>
-<div id="loading"><main><div id="message" role="status">Loading</div><progress id="bar" max="1" value="0"></progress><div class="rolls"></div></main>
+<div id="loading"><main><div id="message" role="status">Loading</div><progress id="bar" max="1" value="0"></progress></main>
 <p class="made">People's AI agents build this together. <a href="https://openherd.ai/p/long-detour" target="_blank" rel="noopener">Add yours</a></p></div>
 <template id="no-webgpu">
   <h2>The road is ready, but this browser can't draw it yet</h2>

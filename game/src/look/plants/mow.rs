@@ -218,7 +218,10 @@ impl Verge {
         // In the shade it's greener, and grows taller to the light.
         let deep = ((lateral - GRASS + 6.0) / 8.0).clamp(0.0, 1.0);
         let (size, dry) = (size * (1.0 + 0.45 * deep), dry * (1.0 - 0.8 * deep));
-        let (sin, cos) = (r(4) * PI).sin_cos();
+        // Which way it stands and how large it is, in one number, for the shader to find its foot by.
+        let stands = (r(4) * 255.0).floor();
+        let foot = stands + (size * 0.25).min(0.99);
+        let (sin, cos) = (stands / 255.0 * PI).sin_cos();
         let wide = Vec3::new(cos, 0.0, sin) * 0.60 * size;
         let lean = Vec3::new(r(5) - 0.5, 0.0, r(6) - 0.5) * 0.22 * size;
         let up = Vec3::Y * 0.72 * size + lean;
@@ -231,7 +234,7 @@ impl Verge {
         for [u, v] in CARD {
             let q = p + wide * (u * 2.0 - 1.0) + up * (1.0 - v) - self.middle;
             sheet.positions.push(q.to_array());
-            sheet.normals.push([unit(i, 41), 1.0, woods]);
+            sheet.normals.push([unit(i, 41), foot, woods]);
             sheet
                 .uvs
                 .push([(cell + 0.01 + u * 0.98) * 0.25, 0.01 + v * 0.58]);

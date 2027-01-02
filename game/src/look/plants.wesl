@@ -1,7 +1,7 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, leafy, samples, Leaf, wind, rustle, gives_way, leant, tinted, soaked, through_crown, lit, facing}};
+import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, leafy, samples, Leaf, wind, rustle, gives_way, pressed, leant, tinted, soaked, through_crown, lit, facing}};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -39,6 +39,14 @@ fn vertex(packed: Vertex) -> Lit {
     let to_eye = view.world_position - p.xyz;
     let dist = length(to_eye);
     let V = to_eye / dist;
+    // A tuft goes down and thins out as one: if each corner did by itself, it would be cut from corner to corner.
+    var wide = vec3<f32>(0.0);
+    if (grass) {
+        let turn = floor(v.normal.y) / 255.0 * 3.14159265;
+        wide = vec3<f32>(cos(turn), 0.0, sin(turn)) * 0.60 * 4.0 * fract(v.normal.y);
+    }
+    let foot = p.xyz - wide * sign(fract(v.uv.x * 4.0) - 0.5);
+    let off = distance(view.world_position, foot);
     let sway = v.uv_b.x * wind(p.xyz);
     p.x += sway;
     p.z += sway * 0.5;
@@ -48,7 +56,11 @@ fn vertex(packed: Vertex) -> Lit {
     let lean = leant(root, p.y - root.y);
     p.x += lean.x;
     p.z += lean.y;
-    if (leaf.w > 0.1) { p = vec4<f32>(gives_way(p.xyz, world[3].xyz, grass), 1.0); }
+    if (grass) {
+        p.y -= pressed(p.xyz, foot, wide);
+    } else if (leaf.w > 0.1) {
+        p = vec4<f32>(gives_way(p.xyz, world[3].xyz), 1.0);
+    }
 
     // The tag: sun past the hills; a shade of its own; sun past the woods, at its foot and its top.
     let tag = mesh_functions::get_tag(packed.instance_index);
@@ -86,9 +98,9 @@ fn vertex(packed: Vertex) -> Lit {
     out.world = p;
     out.uv = v.uv;
     out.position = position_world_to_clip(p.xyz);
-    if (grass && v.normal.x < smoothstep(35.0, 105.0, dist) * 0.72) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (grass && v.normal.x < smoothstep(35.0, 105.0, off) * 0.72) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     // Near us stand real blades instead (blades.wesl), where the setting has them: `crown.x`.
-    if (grass && form.crown.x > 0.5 && v.normal.x > smoothstep(11.0, 26.0, dist)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (grass && form.crown.x > 0.5 && v.normal.x > smoothstep(11.0, 26.0, off)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
 
