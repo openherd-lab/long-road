@@ -65,7 +65,7 @@ impl Quality {
                 shadows: 2048,
                 shaded: 60.0,
                 branches: 0.7,
-                grass: 1.0,
+                grass: 0.85,
                 round: 0,
                 blades: 0.0,
                 four_samples: false,
