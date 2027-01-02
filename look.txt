@@ -1,0 +1,9 @@
+build oneland9
+start place=track&car=racer&at=10
+mount place=track&car=racer&at=2000
+long at=1200
+sun at=300
+side84 place=side&at=840
+gate place=side&at=1780
+jump at=300&jump=lap,2300
+night at=5633
