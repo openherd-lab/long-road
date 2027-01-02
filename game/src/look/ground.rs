@@ -70,11 +70,11 @@ impl Plugin for GroundPlugin {
     }
 }
 
-/// Land on the other side of the long road than the race track.
+/// Flat land beside the long road, on the other side of it than the race track.
 #[derive(Component)]
 pub struct Beyond;
 
-/// From the track one would see no more of it than a hill or two over two woods, so it isn't drawn there.
+/// Seen from the track it's behind two woods, so it isn't drawn there.
 /// It goes by the road one is on, and not by how far it is: so nothing comes or goes during a lap.
 fn hide_beyond(drive: Res<Drive>, mut all: Query<&mut Visibility, With<Beyond>>) {
     let seen = if drive.way == road::Way::Lap {
