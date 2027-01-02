@@ -230,6 +230,7 @@ fn put_up(
     mut lie: ResMut<Lie>,
     mut standing: Local<Standing>,
 ) {
+    let gone = drive.is_gone(&road);
     let road = &road.0;
     let Standing { plans, there } = &mut *standing;
     let near = |mile: i64, stretch: i32| {
@@ -245,7 +246,7 @@ fn put_up(
     });
     let miles = road.index_at(drive.s - BEHIND)..=road.index_at(drive.s + AHEAD);
     plans.retain(|mile, _| miles.contains(mile));
-    let first = there.is_empty();
+    let first = there.is_empty() && !gone;
     for mile in miles {
         for stretch in 0..(road::MILE / STRETCH).ceil() as i32 {
             if !near(mile, stretch) || there.contains_key(&(mile, stretch)) {

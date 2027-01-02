@@ -105,7 +105,7 @@ impl Early<'_> {
     }
 
     fn first(&self, turn: Turn) -> Option<u32> {
-        turn.first(track::asked())
+        turn.first(track::is_alone())
     }
 
     /// The second frame: what the first has sent to the graphics card is there.

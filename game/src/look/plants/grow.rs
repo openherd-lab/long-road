@@ -7,6 +7,7 @@ use super::{
     mow::GRASS,
 };
 use crate::{
+    drive::Drive,
     look::{
         ground::{SLAB, Slabs},
         lie::Lie,
@@ -33,7 +34,7 @@ pub fn grow(
     mut commands: Commands,
     slabs: Res<Slabs>,
     nursery: Res<Nursery>,
-    road: Res<TheRoad>,
+    (drive, road): (Res<Drive>, Res<TheRoad>),
     mut lie: ResMut<Lie>,
     mut garden: ResMut<Garden>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -42,12 +43,21 @@ pub fn grow(
     garden
         .slabs
         .retain(|i, _| *i > LAPS / 2 || slabs.built.contains_key(i));
-    for &index in slabs.built.keys() {
-        garden.slabs.entry(index).or_insert_with(|| {
-            let mut plot = Plot::new(index, &nursery);
-            plot.plant(&road.0, &mut lie);
-            (plot.plants, plot.sheets)
-        });
+    let missing = slabs
+        .built
+        .keys()
+        .filter(|i| !garden.slabs.contains_key(*i));
+    let mut missing: Vec<i32> = missing.copied().collect();
+    if drive.is_gone(&road) {
+        // At the race track most of them are far off, behind its own woods: one a frame, the nearest first.
+        let here = (-drive.car.pos.z / SLAB) as i32;
+        missing.sort_by_key(|i| (i - here).abs());
+        missing.truncate(1);
+    }
+    for index in missing {
+        let mut plot = Plot::new(index, &nursery);
+        plot.plant(&road.0, &mut lie);
+        garden.slabs.insert(index, (plot.plants, plot.sheets));
     }
     let Garden { slabs, far, .. } = garden;
     // A row is there while all its slabs are: it comes and goes far off.

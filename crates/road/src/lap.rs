@@ -186,10 +186,15 @@ impl Lap {
         (s.rem_euclid(self.length()), lateral)
     }
 
+    /// The same place counted from the start line, and before it negative.
+    fn signed(&self, s: f32) -> f32 {
+        let length = self.length();
+        if s > length * 0.5 { s - length } else { s }
+    }
+
     /// How far from the middle it's level to this side.
     fn level(&self, s: f32, half: f32, side: f32) -> f32 {
-        let length = self.length();
-        let s = if s > length * 0.5 { s - length } else { s };
+        let s = self.signed(s);
         let yards = YARDS.iter().filter(|yard| yard.2.sign() == side);
         yards.fold(half + LEVEL, |level, &(from, to, _, wide)| {
             let open = smoothstep(from - OPENS, from, s) * (1.0 - smoothstep(to, to + OPENS, s));
@@ -243,7 +248,11 @@ impl Lap {
         Ground {
             height,
             normal,
-            surface: surface(&p, lateral),
+            surface: if yard::is_paved(self.signed(s), lateral) {
+                Surface::Asphalt
+            } else {
+                surface(&p, lateral)
+            },
             way: crate::Way::Lap,
             s,
             lateral,

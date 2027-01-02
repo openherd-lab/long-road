@@ -83,8 +83,8 @@ console.log(`ok   the graphics setting somebody new gets: ${visits} visits`);
 
 for (const [search, store, car] of [
   ['', {}, 'howl'], ['?place=track', {}, 'racer'],
-  ['?place=track', { 'long-detour car': 'concept' }, 'racer'], ['?place=track&car=howl', {}, 'howl'],
-  ['?place=track', { 'long-detour car on the track': 'ironvale' }, 'ironvale'],
+  ['?place=track', { 'long-detour car': 'concept' }, 'concept'], ['?place=track&car=howl', {}, 'howl'],
+  ['', { 'long-detour car': 'racer' }, 'racer'],
 ]) {
   await visit({ cost: fast, search, store, then: quality => assert.equal(quality.car, car, `${search} ${JSON.stringify(store)}`) });
 }

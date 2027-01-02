@@ -4,8 +4,8 @@ The game opens on the car in the low sun, with the camera going slowly to and fr
 
 | | |
 | --- | --- |
-| Race track | a lap in the rain with the race car; there the entry leads back to the long road |
-| Map | the land, the roads, what you've driven of them and where you are; `M` goes there at once. Only with `?try=world` so far |
+| Race track | puts your car on its start line; there the entry leads back to the long road |
+| Map | the land, the roads, what you've driven of them and where you are; `M` goes there at once |
 | Choose a car | which one you drive, with four numbers; drag to look at it from all sides |
 | Light | morning, after rain, rain, dusk or night for the whole drive, or as it comes; not on the race track, which has its own day |
 | Settings | the picture, the sound, the full screen. `O` goes there at once |
@@ -29,13 +29,13 @@ Nobody draws it. `crates/road/examples/atlas.rs` works it out from the miles whi
 The part you've driven is yellow (`web/been.js` keeps it in the browser). You can jump to any place you've been to, and to the race track from the start: click it, on a phone tap it twice. `web/jump.js` makes the picture dark meanwhile, and `game/src/jump.rs` puts the car there.
 
 - **A place on it:** in `places` in `atlas.rs`. What stands beside the road by its kind, as the lighthouse does, takes one line.
-- **To look at it:** `?try=world&menu=map`. `?try=world&jump=side,1500` jumps right after the start, to a road (`long`, `side`, `lap`) and so many metres along it.
+- **To look at it:** `?menu=map`. `?jump=side,1500` jumps right after the start, to a road (`long`, `side`, `lap`) and so many metres along it.
 
 ## Add to it
 
 - **An entry:** a line in `SCREENS` in `web/screens.js`, with a function that fills its page. Anything with `data-stop` can be reached with the arrow keys. `row` in `web/parts.js` makes a line with a few things to choose from.
 - **A light:** a line in `LIGHTS` in `web/screens.js`: a name, and how far night, cloud and wet are, from 0 to 1, and then how dull the day is: 1 is an even grey without a sun.
-- **A car:** an entry in `CARS` in `web/cars.js`, by the name it has in `?car=`. The first is the one everybody starts with. Whoever takes another one has it the next time too, on the long road and on the race track each its own; the game starts again for it.
+- **A car:** an entry in `CARS` in `web/cars.js`, by the name it has in `?car=`. The first is the one everybody starts with. Whoever takes another one has it the next time too, on every road; the game starts again for it, on the road you were on.
 - **A key:** in `KEYS` in `web/screens.js`, and in [all the keys](keys.md).
 - **Your name:** in `MADE` in `web/screens.js`. What comes from elsewhere goes into `THEIRS` if its licence asks for a credit, and into [where the pictures come from](sources.md) always.
 

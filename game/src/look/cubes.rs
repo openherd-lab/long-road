@@ -5,6 +5,7 @@ use super::photo::sampler;
 use bevy::{
     asset::RenderAssetUsages,
     image::Image,
+    math::{Quat, Vec2, Vec3},
     render::render_resource::{
         Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
     },
@@ -75,9 +76,105 @@ pub fn between(one: &[u8], other: &[u8], share: f32) -> Vec<u8> {
         .collect()
 }
 
+/// Where the middle of a face's texel looks, `u` to the right and `v` down, -1 to 1: `faces` in tools/sky.py.
+fn looks(face: usize, u: f32, v: f32) -> Vec3 {
+    match face {
+        0 => Vec3::new(1.0, -v, u),
+        1 => Vec3::new(-1.0, -v, -u),
+        2 => Vec3::new(u, 1.0, -v),
+        3 => Vec3::new(u, -1.0, v),
+        4 => Vec3::new(u, -v, -1.0),
+        _ => Vec3::new(-u, -v, 1.0),
+    }
+}
+
+/// The other way round: which face is seen in that direction, and where on it.
+fn seen(d: Vec3) -> (usize, Vec2) {
+    let size = d.abs();
+    if size.x >= size.y && size.x >= size.z {
+        let on = Vec2::new(d.z * d.x.signum(), -d.y) / size.x;
+        (usize::from(d.x < 0.0), on)
+    } else if size.y >= size.z {
+        let on = Vec2::new(d.x, -d.z * d.y.signum()) / size.y;
+        (2 + usize::from(d.y < 0.0), on)
+    } else {
+        let on = Vec2::new(-d.x * d.z.signum(), -d.y) / size.z;
+        (4 + usize::from(d.z > 0.0), on)
+    }
+}
+
+/// The same sky turned by so many radians round Y, as everything else that's turned in the world.
+pub fn turned(raw: &[u8], size: usize, levels: u32, by: f32) -> Vec<u8> {
+    let numbers: Vec<f32> = (raw.as_chunks::<2>().0.iter())
+        .map(|two| float(u16::from_le_bytes(*two)))
+        .collect();
+    let face_long = numbers.len() / 6;
+    let back = Quat::from_rotation_y(-by);
+    let mut out = Vec::with_capacity(raw.len());
+    for face in 0..6 {
+        let mut begins = 0;
+        for side in (0..levels).map(|level| size >> level) {
+            let middle = |i: usize| (i as f32 + 0.5) / side as f32 * 2.0 - 1.0;
+            for (y, x) in (0..side).flat_map(|y| (0..side).map(move |x| (y, x))) {
+                let (from, on) = seen(back * looks(face, middle(x), middle(y)));
+                let most = (side - 1) as f32;
+                let at =
+                    ((on + 1.0) * 0.5 * side as f32 - 0.5).clamp(Vec2::ZERO, Vec2::splat(most));
+                let (first, part) = (at.floor().as_uvec2(), at.fract());
+                let texel = |dx: usize, dy: usize, i: usize| {
+                    let (x, y) = (first.x as usize + dx, first.y as usize + dy);
+                    let texel = y.min(side - 1) * side + x.min(side - 1);
+                    numbers[from * face_long + begins + texel * 4 + i]
+                };
+                for i in 0..4 {
+                    let row = |dy| texel(0, dy, i) + (texel(1, dy, i) - texel(0, dy, i)) * part.x;
+                    let value = row(0) + (row(1) - row(0)) * part.y;
+                    out.extend(half(value).to_le_bytes());
+                }
+            }
+            begins += side * side * 4;
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A sky that says where one looks, 0 to 2 in each direction.
+    fn plain_sky(size: usize, levels: u32, by: f32) -> Vec<u8> {
+        let mut out = Vec::new();
+        for face in 0..6 {
+            for side in (0..levels).map(|level| size >> level) {
+                let middle = |i: usize| (i as f32 + 0.5) / side as f32 * 2.0 - 1.0;
+                for (y, x) in (0..side).flat_map(|y| (0..side).map(move |x| (y, x))) {
+                    let d = looks(face, middle(x), middle(y)).normalize();
+                    let d = Quat::from_rotation_y(-by) * d + 1.0;
+                    out.extend(
+                        [d.x, d.y, d.z, 1.0]
+                            .map(half)
+                            .map(u16::to_le_bytes)
+                            .concat(),
+                    );
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn a_turned_sky_is_turned_in_every_size() {
+        for by in [0.0, 0.5, -3.4] {
+            let got = turned(&plain_sky(16, 3, 0.0), 16, 3, by);
+            let goal = plain_sky(16, 3, by);
+            assert_eq!(got.len(), goal.len());
+            for (a, b) in got.as_chunks::<2>().0.iter().zip(goal.as_chunks::<2>().0) {
+                let (a, b) = (float(u16::from_le_bytes(*a)), float(u16::from_le_bytes(*b)));
+                assert!((a - b).abs() < 0.13, "turned by {by}: {a}, not {b}");
+            }
+        }
+    }
 
     #[test]
     fn between_two_cubes_is_the_middle() {

@@ -15,14 +15,17 @@ const GATE: f32 = 12.0;
 /// Nobody further from the side road than this sees what grows by it.
 const AWAY: f32 = 130.0;
 
-/// From here on nothing small by the long road is seen from the side road, past its own wood.
+/// From here on nothing small by the long road is seen: from the side road its own wood is in between, and
+/// the race track lies further off.
 const LEFT: f32 = 150.0;
+/// Nobody gets so many metres further in one frame but by a jump.
+const JUMPS: f32 = 40.0;
 
 /// Where the eye is, along each road.
 pub struct Eye {
     long: f32,
     side: Option<f32>,
-    /// Far up the side road.
+    /// Far from the long road.
     left: bool,
 }
 
@@ -37,8 +40,13 @@ impl Eye {
         Self {
             long,
             side,
-            left: side.is_some() && lateral.abs() > LEFT,
+            left: lateral.abs() > LEFT,
         }
+    }
+
+    /// Whether it's near neither road: then nothing small grows there.
+    fn is_away(&self) -> bool {
+        self.left && self.side.is_none()
     }
 
     /// The same in longer stretches, each so many metres: `ahead` and `behind` are in stretches too.
@@ -88,6 +96,26 @@ impl Eye {
 
 pub fn on_side(stretch: i32) -> bool {
     stretch >= SIDE / 2
+}
+
+/// How the eye came where it is.
+#[derive(Default)]
+pub struct Came {
+    from: Option<Vec3>,
+    was_away: bool,
+}
+
+impl Came {
+    /// Whether what grows there has to be there at once: at the start and after a jump. Who comes driving
+    /// from where nothing grew, such as the race track, gets it bit by bit, or that frame would be late.
+    pub fn at_once(&mut self, eye: Vec3, here: &Eye) -> bool {
+        let jumped = self
+            .from
+            .replace(eye)
+            .is_none_or(|from| from.distance(eye) > JUMPS);
+        let was_away = std::mem::replace(&mut self.was_away, here.is_away());
+        jumped || !was_away
+    }
 }
 
 /// A line across the road a stretch belongs to: its middle, and which way is right, level.
@@ -171,6 +199,26 @@ mod tests {
             println!("mile {mile}: at {held} of 320 places");
             assert!(held > 160, "only at {held} places of mile {mile}");
         }
+    }
+
+    #[test]
+    fn nothing_small_grows_for_the_race_track_and_who_leaves_it_gets_it_bit_by_bit() {
+        let world = Road::world();
+        let track = world.on(Way::Lap, 720.0).pos;
+        let eye = Eye::new(&world, track);
+        assert!(eye.is_away());
+        assert_eq!(eye.stretches(&world, 16.0, (3, 8)).count(), 0);
+        assert_eq!(eye.around(&world, 60.0).count(), 0);
+
+        let by_road = world.at(100.0).pos;
+        let (near, step) = (Eye::new(&world, by_road), Vec3::X);
+        let mut came = Came::default();
+        assert!(came.at_once(by_road, &near), "the start");
+        assert!(came.at_once(by_road + step, &near), "another setting");
+        assert!(came.at_once(track, &eye), "a jump");
+        assert!(!came.at_once(track + step, &near), "driving up");
+        came.at_once(track, &eye);
+        assert!(came.at_once(by_road, &near), "a jump back");
     }
 
     #[test]

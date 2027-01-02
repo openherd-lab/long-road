@@ -3,7 +3,7 @@
 
 use super::{
     Lit, Live, NOT_MIRRORED,
-    along::{Eye, STRETCH, beside, holds},
+    along::{Came, Eye, STRETCH, beside, holds},
     lie::Lie,
     photo,
     plants::unit,
@@ -238,6 +238,7 @@ fn lay(
     road: Res<TheRoad>,
     mut lie: ResMut<Lie>,
     mut laid: ResMut<Laid>,
+    mut came: Local<Came>,
 ) {
     let eye = camera.translation;
     let here = Eye::new(&road.0, eye);
@@ -249,7 +250,7 @@ fn lay(
         }
         stays
     });
-    let first = laid.0.is_empty();
+    let first = came.at_once(eye, &here) && laid.0.is_empty();
     let mut left = 6;
     for stretch in here.around(&road.0, FURTHEST + STRETCH) {
         for (kind, all) in kinds.0.iter().enumerate() {
