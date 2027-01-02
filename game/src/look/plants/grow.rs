@@ -43,7 +43,10 @@ pub fn grow(
     garden
         .slabs
         .retain(|i, _| *i > LAPS / 2 || slabs.built.contains_key(i));
-    let missing = slabs.built.keys().filter(|i| !garden.slabs.contains_key(*i));
+    let missing = slabs
+        .built
+        .keys()
+        .filter(|i| !garden.slabs.contains_key(*i));
     let mut missing: Vec<i32> = missing.copied().collect();
     if drive.is_gone(&road) {
         // At the race track most of them are far off, behind its own woods: one a frame, the nearest first.
