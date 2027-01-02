@@ -3,6 +3,7 @@
 // point, how much of the sky it sees, from light.rs.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
 import long_detour::look::light::{SUN, PI, exposed, sunshine, sun_light, sky_light, horizon, hazed, lamps, wet};
+import long_detour::look::sums::power;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -90,10 +91,10 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     let shade = in.open * mix(in.open, 1.0, 0.45);
     var light = base * (sun_light() * sun * nl / PI + sky_light(n) * shade + lamps(in.world.xyz, n));
     let H = normalize(V + SUN);
-    let a2 = pow(max(r, 0.12), 4.0);
+    let a2 = power(max(r, 0.12), 4.0);
     let nh = max(dot(n, H), 0.0);
     let q = nh * nh * (a2 - 1.0) + 1.0;
-    let F = 0.04 + 0.96 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+    let F = 0.04 + 0.96 * power(1.0 - max(dot(V, H), 0.0), 5.0);
     light += sun_light() * sun * nl * min(a2 / (PI * q * q) * F * 0.25 / max(nv, 0.25), 3.0);
     let R = reflect(-V, n);
     let smooth_ = 1.0 - r;
@@ -102,7 +103,7 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     // Level with the ground a wall mirrors what stands across the track, not the sky. Zinc mirrors more than paint.
     let across = mix(select(0.08, 0.2, in.stuff == RAIL), 1.0, smoothstep(0.2, 0.65, R.y));
     let front = select(0.04, 0.16, in.stuff == RAIL);
-    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (front + (max(smooth_, front) - front) * pow(1.0 - nv, 5.0)) * (0.3 + smooth_) * open * across;
+    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (front + (max(smooth_, front) - front) * power(1.0 - nv, 5.0)) * (0.3 + smooth_) * open * across;
     let alpha = select(1.0, c.a, in.stuff == NET);
     return vec4<f32>(exposed(hazed(max(light, vec3<f32>(0.0)), in.world.xyz)), alpha);
 }

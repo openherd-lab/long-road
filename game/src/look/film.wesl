@@ -1,6 +1,7 @@
 // How the finished picture is developed, as a film is: contrast and colour. The step to the screen's own
 // colours comes later, from the engine, and is a soft curve of its own: 1 % of light is already a tenth
 // of the way to white there. So whatever lifts the shade here takes the black out of the picture.
+import long_detour::look::sums::power;
 
 /// `film`: how much the shade is lifted, contrast, how bright its middle grey becomes, and the
 /// sharpness, which isn't for here. `night`: how dark it is outside. `dull`: how grey the day is.
@@ -11,7 +12,7 @@ fn developed(before: vec3<f32>, film: vec4<f32>, night: f32, dull: f32) -> vec3<
     let dark = smoothstep(0.3, 0.8, night);
     let strong = mix(film.y, 1.08, dark);
     let lift = mix(film.x, 0.85, dark);
-    let wanted = 0.20 * pow(light / 0.20, strong) * mix(film.z, 1.34, dark)
+    let wanted = 0.20 * power(light / 0.20, strong) * mix(film.z, 1.34, dark)
         // In the evening what's in the shade can still be read: a car's gaps, its wheels.
         * (1.0 + lift * (1.0 - smoothstep(0.0, 0.14, light)));
     let c = mix(vec3<f32>(light), before, 1.06) * (wanted / light);

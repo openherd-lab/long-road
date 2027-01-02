@@ -40,6 +40,7 @@ pub struct LookPlugin;
 
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "sums.wesl");
         load_shader_library!(app, "light.wesl");
         for (word, grey) in [("halfgrey", 0.5), ("grey", 1.0)] {
             if leaves_out(word) {
@@ -138,4 +139,42 @@ pub fn leaves_out(word: &str) -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn leaves_out(word: &str) -> bool {
     std::env::var("LONG_DETOUR_TRY").is_ok_and(|words| words.split(',').any(|w| w == word))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    /// Every shader of ours under `folder`.
+    fn shaders(folder: &Path, found: &mut Vec<(String, String)>) {
+        for entry in fs::read_dir(folder).expect("a folder").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                shaders(&path, found);
+            } else if path.extension().is_some_and(|kind| kind == "wesl") {
+                let text = fs::read_to_string(&path).expect("a text");
+                found.push((path.display().to_string(), text));
+            }
+        }
+    }
+
+    #[test]
+    fn no_shader_takes_a_power_that_may_be_no_number() {
+        let mut all = Vec::new();
+        shaders(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
+        assert!(all.len() > 30, "only {} found", all.len());
+        for (name, text) in all.iter().filter(|(name, _)| !name.ends_with("sums.wesl")) {
+            for (number, line) in text.lines().enumerate() {
+                let code = line.split("//").next().unwrap_or_default();
+                let calls = code.match_indices("pow(").any(|(at, _)| {
+                    !code[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')
+                });
+                let line = number + 1;
+                assert!(
+                    !calls,
+                    "{name}:{line}: use `power` of look/sums.wesl, not `pow`"
+                );
+            }
+        }
+    }
 }
