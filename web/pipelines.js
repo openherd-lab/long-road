@@ -68,18 +68,23 @@ const need = later => {
 // It sends each change to the graphics card only once. Left out for lack of its shader, that change would
 // be lost for good. It's small, and asked for behind the loading page, so the game waits for it.
 const NEVER_LEFT_OUT = new Set(['sparse buffer update pipeline']);
-// These take the whole picture and hand it on. Left out, they'd hand on an empty one, and all would be
-// black until they're compiled. So the road doesn't show without them, and one that's asked for only
-// while you drive is waited for.
-const HANDS_ON = new Set(['light_shafts_composite_pipeline']);
+/**
+ * Whether it takes the whole picture and hands it on: no corners of its own, and no depth. Left out, it would hand on
+ * an empty one, and all would be black until it's compiled. So one that's asked for only while you drive, or for
+ * another graphics setting, is waited for. Not the glow's: they draw into small textures of their own, and the last
+ * is laid over the picture. Without them there's no glow for a moment, and that's all.
+ */
+const handsOn = what => what.vertex && !what.vertex.buffers?.length && !what.depthStencil
+  && !what.fragment?.targets?.some(target => target?.blend || target?.format === 'rg11b10ufloat');
+/** One of those that no picture may have needed yet when the road is ready to show. It waits for this, too. */
+const COMES_LATER = 'light_shafts_composite_pipeline';
 
 for (const kind of ['Render', 'Compute']) {
   const make = GPUDevice.prototype[`create${kind}PipelineAsync`];
   const atOnce = GPUDevice.prototype[`create${kind}Pipeline`];
   GPUDevice.prototype[`create${kind}Pipeline`] = function (what) {
     card = this.queue;
-    const handsOn = HANDS_ON.has(what.label);
-    if (NEVER_LEFT_OUT.has(what.label) || (handsOn && !loading)) return atOnce.call(this, what);
+    if (NEVER_LEFT_OUT.has(what.label) || (!loading && handsOn(what))) return atOnce.call(this, what);
     const later = new Later();
     if (/mesh_pipeline/.test(what.label)) {
       later.mirrored = what.multisample?.count !== 4;
@@ -97,7 +102,7 @@ for (const kind of ['Render', 'Compute']) {
       queue.add(later);
       fill();
     }
-    if (handsOn) need(later);
+    if (what.label === COMES_LATER) need(later);
     return later;
   };
 }

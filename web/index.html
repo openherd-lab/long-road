@@ -63,6 +63,11 @@
   <p>That happens when its driver is updated or starts anew, or when the computer wakes from sleep. Your best miles and your map are kept.</p>
   <p><button type="button">Load it again</button></p>
 </template>
+<template id="held-back">
+  <h2>Waiting for the graphics card</h2>
+  <p>After a failure like this, the browser may keep the card back for up to two minutes. The game loads by itself as soon as it's there.</p>
+  <p>Your browser's own reload button can be quicker.</p>
+</template>
 <script src="./words.js"></script>
 <script src="./sound.js"></script>
 <script src="./keep.js"></script>
@@ -70,19 +75,26 @@
 <script type="module" src="./touch.js"></script>
 <script type="module">
 import { watch } from './pace.js';
+import { lately, whenLost } from './lost.js';
 const loading = document.getElementById('loading');
 const message = document.getElementById('message');
 const bar = document.getElementById('bar');
 const road = document.getElementById('name').style;
+// Whether the graphics card is gone. Then the page says so, and nothing else any more.
+let lost = false;
+const say = text => { if (!lost) message.textContent = text; };
 const fail = text => {
   loading.classList.remove('done');
   message.textContent = text;
   bar.hidden = true;
 };
-/** The same with a button, which loads the page anew. */
-const offer = template => {
+const show = template => {
   fail('');
   message.append(document.getElementById(template).content);
+};
+/** The same with a button, which loads the page anew. */
+const offer = template => {
+  show(template);
   const button = message.querySelector('button');
   button.onclick = () => location.reload();
   return button;
@@ -109,14 +121,26 @@ if (!window.isSecureContext) {
   // Whoever serves it themselves: browsers hide WebGPU from plain http, except on this computer.
   fail('Browsers only draw this over https, or from http://localhost.');
 } else if (!await canDraw()) {
-  fail('');
-  message.replaceWith(document.getElementById('no-webgpu').content);
+  // It could a minute ago.
+  if (lately()) {
+    show('held-back');
+    const tries = setInterval(async () => {
+      const there = await canDraw();
+      if (!there && lately()) return;
+      clearInterval(tries);
+      // With a card the game comes, and without one what follows here.
+      location.reload();
+    }, 3000);
+  } else {
+    fail('');
+    message.replaceWith(document.getElementById('no-webgpu').content);
+  }
 } else {
   try {
     // Only when asked for, and before the game, to hear all it does.
     const asked = new URLSearchParams(location.search);
-    const { whenLost } = await import('./lost.js');
     whenLost(() => {
+      lost = true;
       // Over the menu too, and nothing plays on behind it.
       loading.style.zIndex = 6;
       window.longDetourSilence();
@@ -133,7 +157,7 @@ if (!window.isSecureContext) {
       import('./front.js'), import('./game.js'), fetchGame(share => {
         bar.value = share;
         road.setProperty('--share', share);
-        if (share >= 1) message.textContent = 'Starting';
+        if (share >= 1) say('Starting');
       }),
     ]);
     try {
@@ -142,13 +166,15 @@ if (!window.isSecureContext) {
       if (!isControlFlow(error)) throw error;
     }
     if (pipelines) {
-      message.textContent = 'Getting the picture ready';
+      say('Getting the picture ready');
       // Nobody knows how long the driver takes: without a value the bar just moves.
       bar.removeAttribute('value');
       await pipelines.settled();
     }
     await placed();
     requestAnimationFrame(() => requestAnimationFrame(() => {
+      // Then its message stays.
+      if (lost) return;
       loading.classList.add('done');
       road.setProperty('--share', 1);
       front.ready();
@@ -160,7 +186,9 @@ if (!window.isSecureContext) {
     console.error(error);
     // Parts of the page itself are fetched too, and then it's the browser that says so.
     const { gaveUp } = await import('./again.js').catch(() => ({ gaveUp: () => true }));
-    if (gaveUp() || /dynamically imported module|importing a module script/i.test(error.message)) {
+    if (lost) {
+      // The page says so already.
+    } else if (gaveUp() || /dynamically imported module|importing a module script/i.test(error.message)) {
       offer('broken-off');
     } else {
       fail(`It could not start: ${error.message ?? error}`);
