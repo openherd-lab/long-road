@@ -8,7 +8,7 @@ use crate::{
     camera::MainCamera,
     look::{
         NOT_MIRRORED,
-        along::{Across, Eye, mown},
+        along::{Across, Came, Eye, mown},
         leaves_out,
         lie::Lie,
     },
@@ -46,7 +46,7 @@ pub fn mow(
     (nursery, quality): (Res<Nursery>, Res<Quality>),
     road: Res<TheRoad>,
     mut lie: ResMut<Lie>,
-    mut garden: ResMut<Garden>,
+    (mut garden, mut came): (ResMut<Garden>, Local<Came>),
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let eye = camera.translation;
@@ -62,7 +62,7 @@ pub fn mow(
         stays
     });
     let tufts = (TUFTS * quality.has().grass) as u32;
-    let first = garden.mown.is_empty();
+    let first = came.at_once(eye, &here) && garden.mown.is_empty();
     for stretch in here.stretches(&road.0, STRETCH, (2, GRASS_AHEAD)) {
         if garden.mown.contains_key(&stretch) {
             continue;
