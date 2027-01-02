@@ -2,7 +2,6 @@
 //! outside a browser the game is silent.
 
 use crate::{
-    camera::{Fixed, MainCamera, View},
     drive::{Drive, DriveSet},
     front::Front,
 };
@@ -47,16 +46,12 @@ fn tell_around(
     mut around: ResMut<Around>,
     keys: Res<ButtonInput<KeyCode>>,
     pads: Query<&Gamepad>,
-    (view, elsewhere): (Res<View>, Query<(), (With<MainCamera>, With<Fixed>)>),
     drive: Res<Drive>,
     (mut last, mut was_empty): (Local<Smash>, Local<bool>),
 ) {
     let horn =
         keys.pressed(KeyCode::KeyH) || pads.iter().any(|pad| pad.pressed(GamepadButton::LeftThumb));
     around.now.horn = f32::from(u8::from(horn));
-    // Photo mode and the replay take the camera out of the car.
-    let inside = *view == View::Seat && elsewhere.is_empty();
-    around.now.inside = f32::from(u8::from(inside));
     // You got out, or in.
     if std::mem::replace(&mut *was_empty, drive.empty) != drive.empty {
         around.now.door = 1.0;

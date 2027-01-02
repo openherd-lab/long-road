@@ -63,15 +63,7 @@ impl Plugin for CarBodyPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, spawn).add_systems(
             Update,
-            (
-                place,
-                shade,
-                light_up,
-                hazard::blink,
-                seat::handle,
-                seat::sit,
-            )
-                .after(DriveSet),
+            (place, shade, light_up, hazard::blink, seat::handle).after(DriveSet),
         );
     }
 }
@@ -166,7 +158,6 @@ fn spawn(
         &mut glows,
         &bends,
     );
-    let glow = materials.add(bends.on(seat::glowing()));
     commands
         .spawn((
             Body,
@@ -193,7 +184,7 @@ fn spawn(
             hang_panels(car, &parts);
             // Nobody sits in the CarConcept yet.
             if !from_artist() {
-                seat::furnish(car, &mut parts, glow, &mut meshes);
+                seat::furnish(car, &mut parts, &mut meshes);
             }
             for i in 0..4 {
                 car.spawn((WheelOf(i), Transform::default(), Visibility::default()))

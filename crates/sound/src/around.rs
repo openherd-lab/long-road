@@ -24,7 +24,7 @@ pub struct Around {
     pub rpm: f32,
     /// Its horn: 0 or 1.
     pub other_horn: f32,
-    /// 1 in the driver's seat, 0 outside.
+    /// 1 in the driver's seat, 0 outside. The game has no view from there now, so it stays 0.
     pub inside: f32,
     /// Where the wipers are: 0 to 1 is once up and back, from 1 on they rest.
     pub wiper: f32,
