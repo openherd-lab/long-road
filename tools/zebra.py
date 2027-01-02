@@ -1,10 +1,11 @@
 """Zebra stripes on a car's paint, as body makers look at it: a car that mirrors even stripes in calm,
 long lines has calm metal. Where they wobble, swirl or tear, so will the sky and the woods.
 
-    python tools/zebra.py OUT.png game/assets/car/ironvale.bin [Ironvale_GT_1969.glb ...]
+    python tools/car_steps.py --back game/assets/car/ironvale.bin RAW.bin
+    python tools/zebra.py OUT.png RAW.bin [Ironvale_GT_1969.glb ...]
 
 One row for each file: the front, the side and the back. Blue is the back of the sheet. A .glb is the
-Ironvale as its artist made it; a .bin is what the game loads."""
+Ironvale as its artist made it; a raw .bin is what `car_steps.py` packs for the game."""
 import struct
 import sys
 
