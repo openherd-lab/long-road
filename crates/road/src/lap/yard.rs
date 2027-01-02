@@ -13,6 +13,17 @@ pub const FENCE: f32 = WALL.2 + 47.0;
 pub const GATE: f32 = 0.0;
 pub const OPEN: f32 = 10.0;
 
+/// The pit lane, from and to along the track, and how far right.
+const PITS: (f32, f32) = (-320.0, 264.0);
+const LANE: (f32, f32) = (7.5, 23.0);
+
+/// Whether there's asphalt or concrete over the ground, `s` metres along (before the start line it's
+/// negative) and `lateral` to the right: in the yard as far as its fence, and in the pit lane.
+pub fn is_paved(s: f32, lateral: f32) -> bool {
+    let yard = (YARD.0..YARD.1).contains(&s) && (WALL.2..FENCE + 0.5).contains(&-lateral);
+    yard || (PITS.0..PITS.1).contains(&s) && (LANE.0..LANE.1).contains(&lateral)
+}
+
 /// Where it's level further out, for what stands there: from, to (metres along, and before the start
 /// line they're negative), the side, and how far from the middle.
 pub const YARDS: [(f32, f32, Side, f32); 3] = [

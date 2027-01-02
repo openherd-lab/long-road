@@ -298,3 +298,27 @@ fn the_signs_are_solid() {
     let mouth = along(world.on(Way::Side, 0.0).pos);
     assert!((mouth - along(early.foot) - BEFORE).abs() < 1.0);
 }
+
+/// Who arrives by road goes from asphalt to asphalt, through the gate and into the yard behind the stand.
+#[test]
+fn the_yard_behind_the_gate_is_paved() {
+    let world = Road::world();
+    let end = world.side_length().unwrap();
+    let gate = world.on(Way::Side, end);
+    for along in -20..40 {
+        for lateral in [-2.5, 0.0, 2.5] {
+            let p = gate.pos + gate.fwd * along as f32 + gate.right * lateral;
+            let ground = world.ground(p.x, p.z);
+            assert_eq!(
+                ground.surface,
+                Surface::Asphalt,
+                "{along} m past the gate, {lateral} to the side"
+            );
+        }
+    }
+    // Nor does the verge go on round the road's end, over the places to park.
+    for lateral in [-24.0, -12.0, 12.0, 24.0] {
+        let p = gate.pos + gate.fwd * 4.0 + gate.right * lateral;
+        assert_eq!(world.ground(p.x, p.z).surface, Surface::Asphalt);
+    }
+}
