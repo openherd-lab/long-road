@@ -3,6 +3,7 @@
 //! quick at it: it forgets what colour something see-through has, and leaves would get dark edges.
 
 mod mips;
+pub mod squeeze;
 
 pub use mips::with_mips;
 use std::{cell::RefCell, io::Cursor};
@@ -22,7 +23,7 @@ pub fn unpack(webp: &[u8]) -> (u32, u32, Vec<u8>) {
 }
 
 /// For the helpers, plain numbers, so that it needs no glue: what came in, and what came out. Behind
-/// the picture are its width and height, four bytes each.
+/// the picture are its width, its height and which copies it has, four bytes each.
 #[derive(Default)]
 struct Desk {
     webp: Vec<u8>,
@@ -41,16 +42,21 @@ extern "C" fn unpack_room(bytes: usize) -> *mut u8 {
     })
 }
 
-/// Unpacks it. With `copies` its smaller ones come behind it: 1 for colours, 2 for other numbers. Says
+/// Unpacks it. With `copies` its smaller ones come behind it: 1 for colours, 2 for other numbers,
+/// and 4 more to have them all squeezed. Says
 /// where the picture is.
 #[unsafe(no_mangle)]
 extern "C" fn unpack_it(copies: u32) -> *const u8 {
     DESK.with_borrow_mut(|desk| {
         let (w, h, mut picture) = unpack(&std::mem::take(&mut desk.webp));
         if copies > 0 {
-            picture = with_mips(w, h, picture, copies == 1, w.max(h).ilog2() + 1);
+            let levels = w.max(h).ilog2() + 1;
+            picture = with_mips(w, h, picture, copies & 1 == 1, levels);
+            if copies > 4 {
+                picture = squeeze::squeeze(w, h, levels, &picture);
+            }
         }
-        picture.extend([w, h].into_iter().flat_map(u32::to_le_bytes));
+        picture.extend([w, h, copies].into_iter().flat_map(u32::to_le_bytes));
         desk.picture = picture;
         desk.picture.as_ptr()
     })
@@ -79,10 +85,10 @@ mod tests {
         unpack_room(webp.len());
         DESK.with_borrow_mut(|desk| desk.webp.copy_from_slice(&webp));
         unpack_it(0);
-        assert_eq!(unpack_size(), pixels.len() + 8);
+        assert_eq!(unpack_size(), pixels.len() + 12);
         let picture = DESK.with_borrow(|desk| desk.picture.clone());
         assert_eq!(picture[..8], pixels);
-        assert_eq!(picture[8..], [2, 0, 0, 0, 1, 0, 0, 0]);
+        assert_eq!(picture[8..], [2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
 
         unpack_room(webp.len());
         DESK.with_borrow_mut(|desk| desk.webp.copy_from_slice(&webp));
@@ -90,5 +96,6 @@ mod tests {
         let copies = with_mips(2, 1, pixels.to_vec(), true, 2);
         let picture = DESK.with_borrow(|desk| desk.picture.clone());
         assert_eq!(picture[..12], copies);
+        assert_eq!(picture[20..], [1, 0, 0, 0]);
     }
 }
