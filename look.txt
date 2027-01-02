@@ -1,0 +1,5 @@
+build turned1
+a place=track&car=howl&at=800&still=5&try=alone
+b place=track&car=howl&at=800&still=5
+c place=track&car=racer&at=2000&still=5&try=alone
+d place=track&car=racer&at=2000&still=5
