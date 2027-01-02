@@ -59,14 +59,16 @@ A gamepad rumbles on gravel and grass, when the tyres slide and when you hit som
 
 Everybody starts with the **Iron Howl V8**, a pickup modelled by dark_igorek; another one can be chosen in the menu, and is kept (licences and changes in [sources.md](sources.md)). `?car=ironvale` has the Ironvale GT 1969 by TimBorozdin, `?car=concept` Eric Chadwick's CarConcept instead, and `?car=ours` the coupe made in code; without a browser it's `LONG_DETOUR_CAR=concept`.
 
-An artist's car is packed once, on your own computer: `tools/ironvale.py MODEL.glb game/assets/car/ironvale.bin`. That script
+An artist's car is packed once, on your own computer: `tools/ironvale.py MODEL.glb RAW.bin`, then `tools/car_steps.py RAW.bin game/assets/car/ironvale.bin`. The first script
 
 - turns each part into one of our materials: paint, chrome, glass, lamps, or matte with a stuff such as leather or rubber. So the car bends, gets dirty and loses its glass like the one made in code, and its colour can be changed;
 - keeps its painted shade in the corners, so there are no textures;
 - looks at it from seventy sides and leaves out what nobody can see. What only shows when something is open, such as the engine, is kept apart and drawn only then;
 - takes away triangles where nobody misses them. Yours may have about 100,000, with its wheels.
 
-**Calm metal.** What a car mirrors shows every dent in it. `python tools/zebra.py OUT.png game/assets/car/ironvale.bin` draws it under even stripes: they should run in long, calm lines. So each corner that `tools/car.py` keeps gets the normal from exactly its place on the original, the rear quarters and the bumpers keep nearly all their triangles, and the bonnet, which has two soft humps in the original, gets a new surface from `tools/ironvale_skin.py`.
+The second makes the file up to a fifth smaller to download and changes no corner, which it checks itself: it writes of each number only how far it is from the one before, and of a normal only two sides, as the third follows from them. `car_body/packed.rs` reads it.
+
+**Calm metal.** What a car mirrors shows every dent in it. `python tools/zebra.py OUT.png RAW.bin` draws it (`car_steps.py --back` makes a raw one from the game's) under even stripes: they should run in long, calm lines. So each corner that `tools/car.py` keeps gets the normal from exactly its place on the original, the rear quarters and the bumpers keep nearly all their triangles, and the bonnet, which has two soft humps in the original, gets a new surface from `tools/ironvale_skin.py`.
 
 **Thin lines.** Trim of chrome, and the joint round a door or the bonnet, are thinner than a pixel from a few metres away, and would break into dots. `thicker` in `look/bent_car.wesl` pushes them out along their normals until they fill about one, by 4 mm at most. The joint is a dark line of its own in the model, with its normals across it. Trim that's thin also spreads its glints from further away (`TRIM`), and drops of rain narrower than two pixels aren't drawn.
 
