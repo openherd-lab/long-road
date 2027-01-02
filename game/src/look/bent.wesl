@@ -137,6 +137,32 @@ fn snapped_at(tag: u32, at: vec3<f32>) -> f32 {
     return -1.66 + 0.10 * zigzag(at.x * 3.1 + at.y * 1.7) + 0.05 * zigzag(at.x * 8.3 - at.y * 6.1);
 }
 
+/// How far from the middle a wing begins: `WING` in dents/brittle.rs.
+const WING: f32 = 0.62;
+/// It ends below the windows.
+const WING_TOP: f32 = 0.82;
+
+/// Whether `at` is on a front wing that has been torn off. The same as `inside` in dents/brittle.rs.
+fn wing_off(tag: u32, at: vec3<f32>) -> bool {
+    if (((tag >> select(20u, 21u, at.x > 0.0)) & 1u) == 0u || abs(at.x) < WING || at.y > WING_TOP) { return false; }
+    let torn = 0.07 * zigzag(at.y * 4.3) + 0.03 * zigzag(at.y * 11.0);
+    return at.z > -1.66 + torn && at.z < -0.70 + torn;
+}
+
+/// What's behind a front wing: the side of the engine's bay, and in it the wheel's round housing. How far
+/// in it lies at `at`, metres, and how that grows up the car and along it.
+fn behind_wing(at: vec3<f32>) -> vec3<f32> {
+    const DEEP: f32 = 0.16;
+    const RIM: f32 = 0.10;
+    let hub = vec2<f32>(at.y - 0.33, at.z + 1.275);
+    let away = max(length(hub), 0.01);
+    let t = clamp((0.47 - away) / RIM, 0.0, 1.0);
+    // Pressed ribs, as such sheet has.
+    let rib = at.z * 26.0;
+    let steep = -DEEP * 6.0 * t * (1.0 - t) / RIM;
+    return vec3<f32>(DEEP * t * t * (3.0 - 2.0 * t), hub / away * steep + vec2<f32>(0.0, 0.35 * cos(rib) * (1.0 - t)));
+}
+
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.
 fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>) -> Metal {
     let tag = hurt(instance);
@@ -150,24 +176,36 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     var at = position + offset;
     // What's ahead of the edge is pressed into it: one sees the dark inside there, and no hole.
     let edge = snapped_at(tag, at);
-    let off = at.z < edge;
+    let no_wing = wing_off(tag, at);
+    let off = at.z < edge || no_wing;
     at.z = max(at.z, edge);
+    var facing = normal;
+    if (no_wing) {
+        let housing = behind_wing(at);
+        let out = sign(at.x);
+        facing = normalize(vec3<f32>(out, housing.yz));
+        // The wing's inner side goes behind it and still faces inwards: between two corners that face
+        // opposite ways lies one with no direction at all.
+        let inner = dot(normal, facing) < 0.0;
+        at.x = out * (WING - housing.x - select(0.0, 0.02, inner));
+        facing *= select(1.0, -1.0, inner);
+    }
     // Bumpers and glass are too stiff for creases, and the cabin holds.
     let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, part > 0u || is_carbon(tag));
     let here = place(car, at, creases);
     // How the sheet turns, from two spots beside it on the sheet.
     const STEP: f32 = 0.012;
-    let aside = normalize(cross(normal, select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(normal.y) > 0.8)));
-    let along = cross(normal, aside);
+    let aside = normalize(cross(facing, select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(facing.y) > 0.8)));
+    let along = cross(facing, aside);
     let turned = cross(place(car, at + aside * STEP, creases) - here, place(car, at + along * STEP, creases) - here);
     // Folded over itself it has no side any more: keep the old one.
-    let folded = select(normal, normalize(turned), dot(turned, turned) > 1e-14);
+    let folded = select(facing, normalize(turned), dot(turned, turned) > 1e-14);
     // Never quite over to the other side: between two corners that look opposite ways lies one with
-    // no direction at all, and its light is no number. One such pixel makes the whole picture black.
-    let n = normalize(folded + normal * 1.1 * max(0.15 - dot(folded, normal), 0.0));
+    // no direction at all, and its light is no number.
+    let n = normalize(folded + facing * 1.1 * max(0.15 - dot(folded, facing), 0.0));
     let strain = clamp(moved(car, at).w, 0.0, 1.0);
     let worn = min(strain * 1.4, 1.0);
     // A bumper's transform already has what its middle moved: see dents/bumpers.rs.
     let carried = select(vec3<f32>(0.0), moved(car, offset).xyz, bumper > 0u);
-    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.15 * worn), colour.a), select(select(strain, strain + CARBON, is_carbon(tag)), CARBON + 4.0, off));
+    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.15 * worn), colour.a), select(strain, 4.0, off) + select(0.0, CARBON, is_carbon(tag)));
 }
