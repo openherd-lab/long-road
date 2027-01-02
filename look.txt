@@ -1,0 +1,5 @@
+build lap92a
+a2000 at=2000&quality=normal&try=beside&cam=3.5,1.0,-4,-60,-25
+b2000 at=2000&quality=normal&try=beside,unsqueezed&cam=3.5,1.0,-4,-60,-25
+a2450 at=2450&quality=normal&try=beside&cam=6,1.0,-5,-40,-25
+b2450 at=2450&quality=normal&try=beside,unsqueezed&cam=6,1.0,-5,-40,-25
