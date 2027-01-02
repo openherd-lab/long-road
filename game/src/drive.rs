@@ -236,7 +236,11 @@ fn tell(drive: Res<Drive>, road: Res<TheRoad>) {
         fn long_detour_at(way: u32, along: f32, x: f32, z: f32, fx: f32, fz: f32);
     }
     // Where it's drawn, a little before the newest step.
-    long_detour_here(drive.s - drive.car.speed() * (STEP - drive.left));
+    let here = match drive.way {
+        Way::Long => drive.s,
+        _ => drive.along,
+    };
+    long_detour_here(here - drive.car.speed() * (STEP - drive.left));
     // On the map every round of the miles is the first.
     let at = drive.car.pos - road.0.began(drive.s);
     let along = match drive.way {
