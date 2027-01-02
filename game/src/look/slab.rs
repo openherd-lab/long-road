@@ -8,7 +8,7 @@ pub mod side;
 use self::{fineness::Fineness, known::Known, sheet::Sheet};
 use super::{
     FOR_PAINT, NOT_MIRRORED,
-    ground::{SLAB, Skins, TILE, WIDE, reaches, water},
+    ground::{Beyond, SLAB, Skins, TILE, WIDE, reaches, water},
     lie::{COARSE, Corners, Lie},
 };
 use bevy::{
@@ -28,9 +28,6 @@ const ACROSS: [f32; 31] = [
 const ALONG: f32 = 2.0;
 /// Further off than this a strip has fewer points.
 const NEAR: f32 = 500.0;
-/// Nobody on the long road has land further off than this. On the race track it would be what lies
-/// beyond that road, behind two woods.
-const SEEN: f32 = 1800.0;
 /// The grid dips under the strip up to here.
 const UNDER: f32 = 14.0;
 
@@ -77,13 +74,11 @@ impl Site<'_, '_, '_> {
     fn spawn(&mut self, sheet: Sheet, x: f32, z: f32) -> Entity {
         let piece = self.piece(sheet, x, z);
         let land = MeshMaterial3d(self.skins.land.clone());
-        let seen = VisibilityRange {
-            use_aabb: true,
-            ..VisibilityRange::abrupt(0.0, SEEN)
-        };
-        self.commands
-            .spawn((piece, land, seen, NotShadowCaster))
-            .id()
+        let mut land = self.commands.spawn((piece, land, NotShadowCaster));
+        if x > 0.0 {
+            land.insert(Beyond);
+        }
+        land.id()
     }
 
     /// Twice: for your eyes, and for what your car's paint mirrors. And each from near and from afar.
