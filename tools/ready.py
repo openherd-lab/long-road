@@ -8,6 +8,7 @@ import far
 from bake import bleed
 from fine import boughs,needles
 from scan import fewer
+import twigs
 # NAME: (what the leaves' and the wood's meshes are called, at most so many triangles of each)
 TREES=dict(birch=('grown','',0,0),birch2=('grown','',0,0),
  fir=('Christmas tree_2_LOD1_Brunches_Mat_0','Christmas tree_2_LOD1_Bark_Mat_0',3000,500),
@@ -53,6 +54,9 @@ if leaves=='grown':
     N=(N[front]+N[front+4]).reshape(-1,3);N/=np.linalg.norm(N,axis=1,keepdims=True);P,T=P[front.ravel()],T[front.ravel()];I=(np.arange(len(P)//4)[:,None]*4+[0,1,2,0,2,3]).ravel().astype('u4')
 foot=Q[Q[:,1]<Q[:,1].min()+.3].mean(0)*[1,0,1]+[0,Q[:,1].min(),0];P=(P-foot).astype('f4');Q=(Q-foot).astype('f4');H=P[:,1].max();print(name,'tall',H,'uv',T.min(0),T.max(0))
 if tone is None: I=fewer(P,N.astype('f4'),T,I,many,True);J=fewer(Q,QN.astype('f4'),QT,J,more,False)
+if name.startswith('birch'):
+    I=twigs.company(P,I);V,VN,VI,joints=twigs.grow(P[I.reshape(-1,6)[:,[0,1,2,5]]].reshape(-1,3),Q);P,N,T,I=twigs.hung(P,N,T,I,joints,name);print('twigs',len(VI)//18,'leaves',len(I)//6)
+    J=np.concatenate([J,VI+len(Q)]).astype('u4');tone=np.vstack([tone,np.tile(tone[Q[:,1].argmax()]*.22,(len(V),1))]);QT=np.vstack([QT,np.zeros((len(V),2),'f4')]);Q=np.vstack([Q,V]).astype('f4');QN=np.vstack([QN,VN]).astype('f4')
 if name in('fir','fir2'):
     # the game makes them nearly twice as tall, and a trunk would grow as thick as an oak's
     for y in np.arange(0,H,.25):
