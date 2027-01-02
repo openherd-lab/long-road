@@ -1,0 +1,7 @@
+build lap91a
+a menu=car
+b at=60&still=5
+c at=1750&still=5
+d place=track&car=racer&at=60&still=5
+e place=track&car=racer&at=2550&still=5
+f place=track&car=racer&at=4000&still=5
