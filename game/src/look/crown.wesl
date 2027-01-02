@@ -11,7 +11,12 @@ struct Form { leaf: vec4<f32>, crown: vec4<f32>, far: vec4<f32> }
 
 /// How far a plant `away` metres off has gone from model to far picture, 0 to 1. In the first half the
 /// picture comes, in the second the model goes: both by halves at once would let the sky through.
-fn faraway(away: f32, reach: f32) -> f32 { return clamp((away / (reach * weather.eye.w) - 0.76) / 0.22, 0.0, 1.0); }
+/// It takes half a second at our pace (plants/pace.rs), so nobody who stands still sees a tree twice.
+fn faraway(away: f32, reach: f32) -> f32 {
+    let full = reach * weather.eye.w;
+    let over = clamp(weather.day.y / full, 0.002, 0.22);
+    return clamp((away / full - 0.87) / over + 0.5, 0.0, 1.0);
+}
 fn picture_there(gone: f32) -> f32 { return min(gone * 2.0, 1.0); }
 fn model_gone(gone: f32) -> f32 { return max(gone * 2.0 - 1.0, 0.0); }
 
