@@ -2,6 +2,7 @@
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
 import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, leafy, samples, Leaf, wind, rustle, gives_way, pressed, leant, tinted, soaked, through_crown, lit, facing}};
+import long_detour::look::sums::{halfway, power};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -132,7 +133,7 @@ fn needle(in: Lit, pw: mat2x3<f32>, pt: mat2x2<f32>, found: vec3<f32>) -> Needle
     var out: Needle;
     // Thick places keep the light, thin ones and the ends glow.
     out.sun = facing(m, V, passes * found.z * 1.7, 0.0) / max(facing(n, V, passes, 0.0), vec3<f32>(0.08));
-    let gleam = pow(max(dot(m, normalize(SUN + V)), 0.0), 18.0) * (0.5 + 1.2 * weather.wet);
+    let gleam = power(max(dot(m, halfway(V, SUN)), 0.0), 18.0) * (0.5 + 1.2 * weather.wet);
     out.sun = min(out.sun + gleam, vec3<f32>(3.5));
     out.sky = (1.0 + 0.45 * (m.y - n.y)) * (0.62 + 0.62 * found.z);
     return out;
