@@ -18,30 +18,24 @@ concurrency:
 jobs:
   pictures:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
       CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
     steps:
       - uses: actions/checkout@v4
-      - id: build
-        name: Fetch the build
-        run: |
-          want=$(sed -n 's/^build //p' look.txt | head -1)
-          # Without one, the newest lap.
-          read -r run branch <<<"$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -s success -L 50 \
-            ${want:+-b "build/$want"} --json databaseId,headBranch \
-            -q 'map(select(.headBranch | test("^build/'"${want:-lap}"'")))[0] | "\(.databaseId) \(.headBranch)"')"
-          echo "$branch, run $run"
-          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-$(echo "${branch#build/}" | tr / -)" -D dist
-          mkdir dist/looks
-          cp game/src/look/*.wesl dist/looks/
-          ls dist/looks >dist/looks/index.html
-          echo "name=${GITHUB_REF_NAME#try/}" | tr / - >>"$GITHUB_OUTPUT"
-      - run: node web/look.mjs dist look.txt pictures
+      - run: |
+          for n in 8 10; do
+            run=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -s success -L 1 -b "build/oneland$n" --json databaseId -q '.[0].databaseId')
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-oneland$n" -D "d$n"
+          done
+      - run: node web/look.mjs d10 look.txt pictures
+      - run: |
+          for n in 8 10; do echo "BUILD $n"; node web/shares.mjs "$PWD" d$n "place=track&car=racer&at=10" "place=track&car=racer&at=10&try=alone" "place=track&car=racer&at=800"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: look-${{ steps.build.outputs.name }}
-          path: pictures
+          name: look-sagec
+          path: |
+            pictures
           retention-days: 3

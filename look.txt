@@ -1,0 +1,5 @@
+start place=track&car=racer&at=10
+jump at=300&jump=lap,2300
+back jump=long,300&place=track&at=1000
+fork place=side&at=150
+long at=1200

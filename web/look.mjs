@@ -17,7 +17,7 @@ const asked = lines.filter(line => line && !/^(#|build |before$)/.test(line)).ma
   return { name, query };
 });
 const views = asked.flatMap(({ name, query }) => [
-  { name, query: `looks=looks/&${query}` },
+  { name, query: `${query}` },
   ...lines.includes('before') ? [{ name: `${name}-before`, query }] : [],
 ]);
 
