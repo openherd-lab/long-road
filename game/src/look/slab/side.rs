@@ -22,14 +22,20 @@ pub fn round(road: &Road, z: f32) -> Vec3 {
 
 /// How far the nearest road's middle is, whichever it is.
 pub fn off_road(road: &Road, x: f32, z: f32) -> f32 {
+    let (roads, lap) = off_each(road, x, z);
+    roads.min(lap)
+}
+
+/// The same for the two roads, and for the race track.
+pub fn off_each(road: &Road, x: f32, z: f32) -> (f32, f32) {
     let long = road.nearest(x, z).1.abs();
     if road.side_length().is_none() {
-        return long;
+        return (long, f32::MAX);
     }
     let side = road.nearest_on(Way::Side, x, z).1;
     // The race track's strip is wider: as far outside of it as if it were a road's.
     let lap = road.off_strip(x, z).map_or(f32::MAX, |out| out + 16.5);
-    long.min(side.abs()).min(lap.max(0.0))
+    (long.min(side.abs()), lap.max(0.0))
 }
 
 /// Those whose middle is between `z0` and `z1`, and where that is.
