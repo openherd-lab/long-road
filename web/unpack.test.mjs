@@ -11,7 +11,7 @@ globalThis.Worker = class {
 };
 URL.createObjectURL = () => 'blob:';
 URL.revokeObjectURL = () => {};
-const { helpers } = await import('./unpack.js');
+const { copies, helpers } = await import('./unpack.js');
 const soon = () => new Promise(done => setImmediate(done));
 const file = size => new Uint8Array(size);
 
@@ -67,4 +67,23 @@ test('having no work is no silence', async () => {
   await one;
   await new Promise(done => setTimeout(done, 50));
   assert.ok(!made[0].gone);
+});
+
+test('which smaller copies a picture needs is in its name', () => {
+  for (const name of ['plants/birch.webp', 'car/howl.webp', 'ground/asphalt_worn.webp', 'plants/young-far.webp', 'verge/lupin.webp']) assert.equal(copies(name), 1, name);
+  for (const name of ['ground/rock_n.webp', 'plants/birch-n.webp', 'car/howl_orm.webp', 'plants/fir2-deep.webp']) assert.equal(copies(name), 2, name);
+  for (const name of ['sky.webp', 'grey_sky.webp']) assert.equal(copies(name), 0, name);
+  for (const name of ['car/howl.webp', 'ground/rock.webp', 'plants/birch-bark.webp', 'scans/rock_09.webp']) assert.equal(copies(name, true), 5, name);
+  for (const name of ['plants/birch.webp', 'plants/fir-far.webp', 'verge/lupin.webp', 'scans/fern_02.webp']) assert.equal(copies(name, true), 1, name);
+  assert.equal(copies('ground/rock_n.webp', true), 2);
+});
+
+test('what the first frame needs goes before what has time', async () => {
+  made.length = 0;
+  const { unpack, end } = helpers(Promise.resolve('program'), 1);
+  unpack(file(9), 2, true);
+  unpack(file(1), 1);
+  await soon();
+  assert.equal(made[0].got.at(-1).webp.length, 1);
+  end();
 });

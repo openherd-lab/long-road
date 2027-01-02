@@ -12,6 +12,7 @@ python3 tools/gettex.py 2k asphalt_pit_lane asphalt_02 withered_grass grass_path
 - `ready.py NAME PACK.glb OUT`: the same files from a tree that was already made for games.
   For the old pine, `pines.py` bends its trunk softly and opens its crown. For the firs, `combs.py PICTURE.webp OUT.webp` grows the boughs on their picture again, each twig beside the next; afterwards `far.py` and `relief.py` have to run anew.
 - `steps.py RAW.bin OUT.bin`: the last step for each plant's model, a third as large to download. The game reads only these; `--back` makes a raw one again, for `far.py`.
+- `car_steps.py RAW.bin OUT.bin`: the last step for each car's model, after `car.py`, `ironvale.py`, `painted.py` or `racer.py`. `--back` makes a raw one again, for `zebra.py`.
 - `scan.py SCANS OUT`: packs rocks, ferns, turf and dead wood for the roadside where the trip begins (`game/src/look/scans.rs`).
 - `grass.py OUT`: tufts from scanned blades, dried.
 - `ground.py`: evens out brightness so that repeats don't show, and packs height and roughness.
