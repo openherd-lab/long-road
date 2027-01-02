@@ -90,6 +90,14 @@ pub struct Walk {
 }
 
 impl Walk {
+    /// Back at the wheel at once, as when the car is suddenly somewhere else.
+    pub fn back_in(&mut self) {
+        *self = Self {
+            knows: self.knows,
+            ..default()
+        };
+    }
+
     /// Where you sit, if you do: one of the places in `camp.rs` or `cafe.rs`.
     pub fn sits_at(&self) -> Option<Vec3> {
         self.rest.at()

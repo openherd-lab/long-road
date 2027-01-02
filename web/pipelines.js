@@ -3,15 +3,11 @@
 // until it's compiled: some ten seconds in all. Here every request goes to WebGPU's own way of
 // compiling in the background, and what isn't ready yet is left out of the picture until it is.
 // `?plain` in the address goes without, for comparing and for counting (`speed.mjs`).
-
 //
 // Those a picture is waiting for go first, and the road shows as soon as it has them: some 50 of 84.
-// Before that the pictures have to come without a stop: `steady.js`.
 // The others follow one at a time while you drive, first those that a picture needs. Never all at once:
 // the mirror alone asks for some twenty in one frame, and the browser then took nothing more from the
 // game until they were done, so that everything stood still.
-
-import { steady } from './steady.js';
 
 /** Stands for a pipeline that may still be compiling; the game only ever hands it back to us. */
 class Later {
@@ -32,11 +28,11 @@ const queue = new Set();
 let running = 0;
 /** How many a picture is waiting for. */
 let missing = 0;
+/** Whether any has been waited for yet: before, the game hasn't drawn a thing. */
+let wanted = false;
 let loading = true;
 /** What the game gives the graphics card its work through. */
 let card = null;
-/** Whether the game waits, so that the card can catch up. */
-let held = false;
 /** All a picture needs begins at once: behind the loading page, and when nearly every shader is new. */
 let hurries = true;
 
@@ -59,6 +55,7 @@ const fill = () => {
 const need = later => {
   if (later.needed) return;
   later.needed = true;
+  wanted = true;
   missing += 1;
   later.done.finally(() => { missing -= 1; });
   if (!later.start) return;
@@ -150,7 +147,7 @@ const cancel = window.cancelAnimationFrame.bind(window);
 const numbers = new Map();
 window.requestAnimationFrame = callback => {
   const first = next(function turn(time) {
-    if (held || (loading && missing && early-- <= 0)) return void numbers.set(first, next(turn));
+    if (loading && missing && early-- <= 0) return void numbers.set(first, next(turn));
     numbers.delete(first);
     callback(time);
   });
@@ -161,27 +158,30 @@ window.cancelAnimationFrame = number => {
   numbers.delete(number);
 };
 
-/** When `pictures` in a row lacked nothing, or after so long that something is wrong. */
-const complete = pictures => {
+/**
+ * When nothing was missing for so many milliseconds, and some frames in a row, or after so long that something is
+ * wrong. Frames alone won't do: a browser without the screen's limit went through a dozen before the game had
+ * asked for its first shader, and then the picture stayed empty.
+ */
+const complete = (calm, frames = 12) => {
   const end = performance.now() + 60_000;
-  let calm = 0;
+  let [since, count] = [performance.now(), 0];
   return new Promise(done => {
     next(function look() {
-      calm = missing ? 0 : calm + 1;
-      if (calm < pictures && performance.now() < end) return void next(look);
+      const now = performance.now();
+      if (missing || !wanted) [since, count] = [now, 0];
+      count += 1;
+      if ((count <= frames || now - since < calm) && now < end) return void next(look);
       done();
     });
   });
 };
 
-/** When the picture lacks nothing and the graphics card has caught up, so that it moves. */
+/** When the picture lacks nothing, and the road may show. */
 export async function settled() {
-  await complete(12);
+  await complete(200);
   loading = hurries = false;
   fill();
-  const took = card ? await steady(() => card.onSubmittedWorkDone(), next, undefined, hold => { held = hold; }) : 0;
-  // For whoever measures: how long that was.
-  performance.measure('long-detour steady', { start: performance.now() - took, duration: took });
 }
 
 // Another graphics setting needs nearly all shaders anew. One after the other, the road and the car
@@ -193,7 +193,7 @@ window.addEventListener('long-detour-quality', async () => {
   hurries = true;
   fine = false;
   for (const later of [...urgent]) go(later);
-  await complete(60);
+  await complete(1000, 60);
   if (mine !== switches) return;
   hurries = false;
   fill();

@@ -26,7 +26,9 @@ const TAKEN = 'long-detour car';
 /** Whether the race track is played, and not the long road. */
 export const onTrack = asked.get('place') === 'track';
 // Until it's so for everybody, `?try=world` has the track at the end of a side road of the long one.
-export const hasTrack = onTrack || (asked.get('try') ?? '').split(',').includes('world');
+/** The long road, the side road and the race track, all in one land. */
+export const oneWorld = (asked.get('try') ?? '').split(',').includes('world');
+export const hasTrack = onTrack || oneWorld;
 /** Whether its buildings are there from the first picture on, as at the end of the side road too. */
 export const startsAtTrack = ['track', 'side'].includes(asked.get('place'));
 // Everybody starts with the pickup, and on the race track with the race car. What's taken in one place stays there.

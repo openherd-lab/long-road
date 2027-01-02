@@ -1,6 +1,6 @@
 //! The lap's line, from the file of whoever measured it: made even, and how it bends and climbs.
 
-use super::{Sample, land::Land, soft, turn};
+use super::{Sample, land::Land, soft, turn, way};
 use crate::noise::lerp;
 use glam::Vec2;
 
@@ -97,6 +97,7 @@ pub(super) fn measure(line: &[(Vec2, f32)], step: f32, land: &Land) -> Vec<Sampl
             at: at[i],
             y: y[i],
             heading: heading[i],
+            way: way(heading[i]),
             curvature: soft(n, i, 5, bend),
             grade: (y[after(i)] - y[before(i)]) / (2.0 * step),
             half: line[i].1,

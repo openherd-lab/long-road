@@ -99,6 +99,29 @@ dd kbd { margin: 0 0 0 .35em; }
 .made dt { font-weight: 600; }
 .made dd { opacity: .85; }
 
+/* The map fills the window; the places lie over it, each with its point where it is. */
+#front[data-page=map] .shade { background: #1d2a2b; }
+#front .page.map { inset: 0; width: auto; max-height: none; margin: 0; padding: 0; overflow: hidden; mask-image: none; animation: none; }
+.map canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.map canvas:active { cursor: grabbing; }
+#front .map h2 { position: absolute; z-index: 1; left: max(6vw, env(safe-area-inset-left), 24px); top: 4vh; margin: 0; pointer-events: none; text-shadow: 0 1px 8px #1d2a2b, 0 0 2px #1d2a2b; }
+.map > .tip { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.map .places { position: absolute; left: 0; top: 0; }
+#front .place { position: absolute; display: flex; align-items: center; width: max-content; pointer-events: auto; }
+.place i { flex: none; box-sizing: border-box; width: 1.15em; height: 1.15em; margin: -.57em; border-radius: 50%; background: #26302f; border: .18em solid #fff; }
+.place span { display: flex; flex-direction: column; margin-left: 1.1em; padding: .25em .7em .3em; border-radius: .5em; background: #26302fe6; line-height: 1.2; transform: translateY(-50%); position: absolute; left: 0; white-space: nowrap; }
+.place.over span { left: auto; right: 0; margin: 0 1.1em 0 0; }
+.place b { font-weight: 600; }
+.place small { display: none; }
+.place.unseen { opacity: .8; }
+.place.unseen:not(.now) span { display: none; }
+.place.now { z-index: 1; opacity: 1; }
+.place.now :is(i, span) { background: #c9501c; }
+.place.now small { display: block; opacity: .95 !important; }
+.map .zoom { position: absolute; right: max(1.6em, env(safe-area-inset-right)); bottom: max(3.6vh, 14px); display: grid; gap: .4em; }
+#front[data-page=map] .back { background: #26302fe6; border-radius: .5em; padding: 0 .9em 0 .5em; margin-left: -.5em; }
+#front .zoom button { width: 2em; height: 2em; font-size: 1.4em; line-height: 1; text-align: center; border-radius: .4em; background: #26302fe6; }
+
 /* Below: what the keys do here, or the way back. */
 #front footer { position: absolute; left: max(6vw, env(safe-area-inset-left), 24px); right: 24px; bottom: max(3.6vh, 14px); display: flex; align-items: center; gap: 2em; min-height: 2.6em; }
 .how span { display: inline-flex; align-items: center; opacity: .85; }
@@ -165,3 +188,6 @@ html:not([data-by=pad]) .by-pad, html:is([data-by=pad], [data-by=touch]) .by-key
   .page { animation: none; }
   #front *, #front *::before { transition: none !important; }
 }
+
+#dark { position: fixed; inset: 0; z-index: 5; background: #0b0e0d; opacity: 0; pointer-events: none; }
+#dark.there { opacity: 1; }

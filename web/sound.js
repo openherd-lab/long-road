@@ -110,7 +110,7 @@ for (const type of ['keydown', 'pointerdown', 'touchend']) {
 window.addEventListener('gamepadconnected', wake);
 
 window.longDetourMuted = () => muted;
-/** Turns it off or on, also for the next time. M does, and the settings in the menu. */
+/** Turns it off or on, also for the next time. U does, and the settings in the menu. */
 window.longDetourMute = off => {
   muted = off;
   try { muted ? localStorage.setItem(KEPT, 1) : localStorage.removeItem(KEPT); } catch { /* Only for now. */ }
@@ -118,7 +118,7 @@ window.longDetourMute = off => {
   dispatchEvent(new Event('long-detour-sound'));
 };
 window.addEventListener('keydown', event => {
-  if (event.code === 'KeyM' && !event.repeat) window.longDetourMute(!muted);
+  if (event.code === 'KeyU' && !event.repeat) window.longDetourMute(!muted);
 }, { capture: true });
 
 document.addEventListener('visibilitychange', () => {

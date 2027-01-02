@@ -13,7 +13,7 @@ import long_detour::look::bent::{bend, bent, CARBON};
 import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::beads::{beads, gathered};
 import long_detour::look::surroundings::{is_seen, seen};
-import long_detour::look::torn::torn;
+import long_detour::look::torn::{Torn, torn, torn_plainly};
 import long_detour::look::tail_lamp::{behind_glass, behind_tall_glass};
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
@@ -214,7 +214,13 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     let strain = in.strain - CARBON * (1.0 - steel);
     if (strain > 0.02 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
         let world = mesh_functions::get_world_from_local(in.instance);
-        let metal = torn(in.on.xyz, min(strain, 1.0), pixel);
+        // `Low` has nothing to mirror, and that's how it's known here.
+        var metal: Torn;
+        if (is_seen()) {
+            metal = torn(in.on.xyz, min(strain, 1.0), pixel);
+        } else {
+            metal = torn_plainly(in.on.xyz, min(strain, 1.0), pixel);
+        }
         let leans = mat3x3<f32>(world[0].xyz, world[1].xyz, world[2].xyz) * metal.tilt;
         pbr.N = normalize(pbr.N + leans);
         // Only paint comes off.

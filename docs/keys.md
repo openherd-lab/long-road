@@ -21,7 +21,8 @@ On foot and in the boat, the keys you drive with walk and row. On foot the mouse
 | After a crash: see it again, slowly | V | D-pad up |
 | Radio: next station, off | E, Q | D-pad right, left |
 | Horn | H | press the left stick |
-| Sound off and on | M | |
+| Sound off and on | U | |
+| [Map](menu.md): where you are and have been, and back there | M | |
 | Photo mode: stop time, frame and save a picture | P | Select |
 | [Menu](menu.md): the game stands still | Esc | Start |
 | How it runs: frames a second, late frames, the graphics card's time | I | |

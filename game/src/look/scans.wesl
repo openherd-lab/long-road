@@ -56,7 +56,7 @@ fn vertex(packed: Vertex) -> Out {
     p.x += sway;
     p.z += sway * 0.5;
     // A plant goes down under the car and leans away from its doors.
-    if (form.x > 0.0) { p = vec4<f32>(gives_way(p.xyz, root, false), 1.0); }
+    if (form.x > 0.0) { p = vec4<f32>(gives_way(p.xyz, root), 1.0); }
     let tag = mesh_functions::get_tag(packed.instance_index);
     out.tag = vec4<f32>(f32(tag & 255u) / 255.0, f32((tag >> 16u) & 255u) / 255.0, f32((tag >> 8u) & 255u) / 100.0, high);
     out.world = p;

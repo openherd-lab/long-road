@@ -4,7 +4,8 @@
 
 use super::{pieces, surface::Stuff};
 use bevy::{
-    asset::RenderAssetUsages, mesh::Indices, prelude::*, render::render_resource::PrimitiveTopology,
+    asset::RenderAssetUsages, mesh::Indices, platform::collections::HashMap, prelude::*,
+    render::render_resource::PrimitiveTopology,
 };
 use road::Road;
 
@@ -149,13 +150,10 @@ impl Shape {
     /// z point. `side` is 1 where those two and up turn like a left hand's. What repeats goes on from `s`.
     pub fn stand(&mut self, piece: &Self, s: f32, side: f32, foot: impl Fn(f32) -> [Vec3; 3]) {
         let first = self.places.len() as u32;
-        // Most corners have their z in common with the one before.
-        let mut known = (f32::NAN, [Vec3::ZERO; 3]);
+        // Most corners have their z in common with others, and where it lies takes long to find out.
+        let mut known: HashMap<u32, [Vec3; 3]> = default();
         for (at, normal) in piece.places.iter().zip(&piece.normals) {
-            if known.0 != at.z {
-                known = (at.z, foot(at.z));
-            }
-            let [foot, out, fwd] = known.1;
+            let [foot, out, fwd] = *known.entry(at.z.to_bits()).or_insert_with(|| foot(at.z));
             self.places.push(foot + out * at.x + Vec3::Y * at.y);
             self.normals
                 .push(out * normal.x + Vec3::Y * normal.y + fwd * normal.z);
@@ -299,5 +297,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Finding out where a corner stands takes long, and a piece has thousands of them.
+    #[test]
+    fn it_asks_once_for_every_z() {
+        let mut block = Shape::default();
+        block.block(Vec3::ZERO, Vec3::new(2.0, 3.0, 6.0), [1.0; 3]);
+        let asked = std::cell::Cell::new(0);
+        Shape::default().stand(&block, 0.0, 1.0, |z| {
+            asked.set(asked.get() + 1);
+            [Vec3::Z * z, Vec3::X, Vec3::Z]
+        });
+        assert_eq!(asked.get(), 2);
     }
 }

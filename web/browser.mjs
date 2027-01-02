@@ -133,15 +133,17 @@ const watchCanvas = () => {
   window.picture_ = () => new Promise((...both) => { wanted = { both, frames: 1 }; });
 };
 
-// As many frames as the card and the processor can, not as many as the screen shows.
-const CARD = ['--disable-frame-rate-limit', '--disable-gpu-vsync'];
+// As many frames as the card and the processor can, not as many as the screen shows. Only for what a frame
+// costs: a start and its stops are others without the limit, and nobody who visits has them (#366).
+const FREE = ['--disable-frame-rate-limit', '--disable-gpu-vsync'];
 
 /** Opens a browser with one page of this size; `webgpu: false` is one that doesn't have it, and
- * `card: true` draws with the computer's graphics card, without a limit. `more` is for Chrome. */
-export async function open(width, height, { webgpu = true, card = false, more = [] } = {}) {
+ * `card: true` draws with the computer's graphics card. `free` lets that go without the screen's limit. `more` is for Chrome. */
+export async function open(width, height, { webgpu = true, card = false, free = false, more = [] } = {}) {
   // The page gets its size further down. The window is larger, because Chrome counts one of 320x180
   // as hidden and gives it no frames.
-  const how = card ? CARD : webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'];
+  if (free) console.log('Without the screen\'s limit on frames: says nothing about how a start feels, or its stops.');
+  const how = card ? (free ? FREE : []) : webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'];
   const profile = await mkdtemp(join(tmpdir(), 'long-detour-'));
   const browser = spawn(process.env.CHROMIUM ?? 'chromium', [
     '--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`,

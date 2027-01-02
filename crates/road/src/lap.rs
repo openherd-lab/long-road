@@ -40,6 +40,8 @@ struct Sample {
     at: Vec2,
     y: f32,
     heading: f32,
+    /// The way it goes there, which takes longer to work out than to look up.
+    way: Vec2,
     curvature: f32,
     grade: f32,
     half: f32,
@@ -120,12 +122,14 @@ impl Lap {
         let t = u - i as f32;
         let (a, b) = (&self.samples[i], &self.samples[(i + 1) % n]);
         let (t2, t3) = (t * t, t * t * t);
-        let (da, db) = (way(a.heading) * self.step, way(b.heading) * self.step);
+        let (da, db) = (a.way * self.step, b.way * self.step);
         let (pa, pb) = (3.0 * t2 - 2.0 * t3, t3 - 2.0 * t2 + t);
+        let heading = a.heading + turn(b.heading - a.heading) * t;
         Sample {
             at: a.at + (b.at - a.at) * pa + da * pb + db * (t3 - t2),
             y: a.y + (b.y - a.y) * pa + (a.grade * pb + b.grade * (t3 - t2)) * self.step,
-            heading: a.heading + turn(b.heading - a.heading) * t,
+            heading,
+            way: way(heading),
             curvature: lerp(a.curvature, b.curvature, t),
             grade: lerp(a.grade, b.grade, t),
             half: lerp(a.half, b.half, t),
@@ -136,7 +140,7 @@ impl Lap {
     pub fn at(&self, s: f32) -> Frame {
         let p = self.sample(s);
         let bank = bank(p.curvature);
-        let way = way(p.heading);
+        let way = p.way;
         let flat = Vec3::new(way.x, 0.0, way.y);
         let fwd = (flat + Vec3::Y * p.grade).normalize();
         let right = (Vec3::new(-flat.z, 0.0, flat.x) - Vec3::Y * bank).normalize();
@@ -169,7 +173,7 @@ impl Lap {
         let (mut s, mut lateral) = (first, 0.0);
         for _ in 0..4 {
             let p = self.sample(s);
-            let way = way(p.heading);
+            let way = p.way;
             let off = place - p.at;
             lateral = off.dot(Vec2::new(-way.y, way.x));
             // On the inside of a bend, a step along the middle covers less ground.

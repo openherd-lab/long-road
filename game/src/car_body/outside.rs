@@ -17,8 +17,8 @@ pub struct Empty(Shape, usize);
 
 impl Empty {
     pub fn new(shapes: &Shapes, wheel: &(Shape, Shape)) -> Self {
-        let painted = shapes.paint.simpler(COARSE).positions.len();
-        Self(joined(shapes, wheel, Color::WHITE, COARSE), painted)
+        let (all, painted) = joined(shapes, wheel, COARSE);
+        Self(all, painted)
     }
 
     /// One in each of the others' paints, for far away, where there are a hundred of them. Each takes a

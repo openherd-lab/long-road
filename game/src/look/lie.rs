@@ -1,6 +1,6 @@
 //! How the land lies, and what the sun doesn't reach beyond the shadow map.
 
-use super::{ground::TILE, sun_direction};
+use super::{grid::Grid, ground::TILE, sun_direction};
 use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use road::{Kind, Road};
@@ -8,10 +8,10 @@ use road::{Kind, Road};
 /// How the land lies: heights, sun and trees on coarse grids, kept once worked out.
 #[derive(Resource, Default)]
 pub struct Lie {
-    heights: HashMap<(i32, i32), f32>,
-    suns: HashMap<(i32, i32), f32>,
+    heights: Grid<f32>,
+    suns: Grid<f32>,
     /// Squares of `CROWN` metres: the lowest and highest leaves.
-    crowns: HashMap<(i32, i32), (f32, f32)>,
+    crowns: Grid<(f32, f32)>,
     /// The corners of the far tiles as they're drawn, by tile: see `drawn`.
     tiles: HashMap<(i32, i32), Corners>,
     /// Which miles' trees are in `crowns`.
@@ -43,8 +43,8 @@ impl Lie {
         let heights = &mut self.heights;
         mix4(x, z, COARSE, |i, j| {
             *heights
-                .entry((i, j))
-                .or_insert_with(|| road.height(i as f32 * COARSE, j as f32 * COARSE))
+                .at((i, j))
+                .get_or_insert_with(|| road.height(i as f32 * COARSE, j as f32 * COARSE))
         })
     }
 
@@ -79,7 +79,7 @@ impl Lie {
         let sun = sun_direction();
         let flat = sun.xz().length();
         mix4(x, z, COARSE, |i, j| {
-            if let Some(&known) = self.suns.get(&(i, j)) {
+            if let Some(known) = self.suns.get((i, j)) {
                 return known;
             }
             let from = Vec2::new(i as f32, j as f32) * COARSE;
@@ -96,7 +96,7 @@ impl Lie {
                 d *= 1.16;
             }
             let clear = clear.clamp(0.0, 1.0);
-            self.suns.insert((i, j), clear);
+            *self.suns.at((i, j)) = Some(clear);
             clear
         })
     }
@@ -105,13 +105,14 @@ impl Lie {
     pub fn woods(&self, x: f32, y: f32, z: f32, from: f32) -> f32 {
         let sun = sun_direction();
         let flat = sun.xz().length();
+        let mut crowns = self.crowns.walk();
         let mut clear = 1.0;
         let mut d = from;
         while d < 120.0 {
             let p = Vec2::new(x, z) + sun.xz() / flat * d;
             let at = y + sun.y / flat * d;
             let cell = ((p.x / CROWN).floor() as i32, (p.y / CROWN).floor() as i32);
-            if let Some(&(low, high)) = self.crowns.get(&cell)
+            if let Some((low, high)) = crowns.get(cell)
                 && at > low
                 && at < high
             {
@@ -125,10 +126,11 @@ impl Lie {
     /// How thick the trees stand here, 0 to 1.
     pub fn wooded(&self, x: f32, z: f32) -> f32 {
         let (i, j) = ((x / CROWN).floor() as i32, (z / CROWN).floor() as i32);
+        let mut crowns = self.crowns.walk();
         let mut n = 0.0;
         for a in -2..=2 {
             for b in -2..=2 {
-                if self.crowns.contains_key(&(i + a, j + b)) {
+                if crowns.get((i + a, j + b)).is_some() {
                     n += 1.0;
                 }
             }
@@ -153,7 +155,7 @@ impl Lie {
             for i in from.x.floor() as i32..=to.x.floor() as i32 {
                 for j in from.y.floor() as i32..=to.y.floor() as i32 {
                     let (low, high) = (p.y + tall * bare, p.y + tall * 0.95);
-                    let crown = self.crowns.entry((i, j)).or_insert((low, high));
+                    let crown = self.crowns.at((i, j)).get_or_insert((low, high));
                     *crown = (crown.0.min(low), crown.1.max(high));
                 }
             }
@@ -161,10 +163,9 @@ impl Lie {
     }
 
     pub fn forget(&mut self, past_z: f32) {
-        self.heights
-            .retain(|&(_, j), _| j as f32 * COARSE <= past_z);
-        self.suns.retain(|&(_, j), _| j as f32 * COARSE <= past_z);
-        self.crowns.retain(|&(_, j), _| j as f32 * CROWN <= past_z);
+        self.heights.forget(past_z / COARSE);
+        self.suns.forget(past_z / COARSE);
+        self.crowns.forget(past_z / CROWN);
         self.tiles.retain(|&(_, j), _| j as f32 * TILE <= past_z);
     }
 }

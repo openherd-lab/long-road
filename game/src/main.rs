@@ -25,6 +25,7 @@ mod glow;
 mod greet;
 mod hitch;
 mod hud;
+mod jump;
 mod lake;
 #[cfg(not(target_arch = "wasm32"))]
 mod laps;
@@ -155,6 +156,7 @@ fn game(app: &mut App) {
     ))
     .add_plugins((
         hitch::HitchPlugin,
+        jump::JumpPlugin,
         stand::StandPlugin,
         yardstick::YardstickPlugin,
         track::TrackPlugin,

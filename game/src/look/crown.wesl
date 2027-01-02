@@ -131,8 +131,32 @@ fn lit(p: vec3<f32>, n: vec3<f32>, V: vec3<f32>, open: f32, passes: f32, wood: f
     return out;
 }
 
-/// Where a corner of grass or of a bush goes when the car is there: under it, or beside its doors.
-fn gives_way(p: vec3<f32>, root: vec3<f32>, grass: bool) -> vec3<f32> {
+/// Whether the car is over a place that is `along` it from its middle and `aside`, 0 to 1.
+fn beneath(along: f32, aside: f32) -> f32 {
+    return (1.0 - smoothstep(2.15, 2.6, along)) * smoothstep(-2.3 - weather.car.w, -2.1, along) * (1.0 - smoothstep(0.85, 1.1, abs(aside)));
+}
+
+/// How far down a corner of a tuft goes when the car is over any part of it. It stands at `foot`, and reaches
+/// `wide` to both sides.
+fn pressed(p: vec3<f32>, foot: vec3<f32>, wide: vec3<f32>) -> f32 {
+    let arm = foot - weather.car.xyz;
+    if (dot(arm, arm) > 100.0) { return 0.0; }
+    let ahead = weather.ahead.xyz;
+    let right = normalize(vec3<f32>(-ahead.z, 0.0, ahead.x));
+    let at = vec2<f32>(dot(arm, ahead), dot(arm, right));
+    let reach = vec2<f32>(dot(wide, ahead), dot(wide, right));
+    var under = 0.0;
+    for (var i = -2.0; i <= 2.0; i += 1.0) {
+        let q = at + reach * i * 0.5;
+        under = max(under, beneath(q.x, q.y));
+    }
+    let own = p - weather.car.xyz;
+    // Just below the ground: lying on it, the blades' wide pictures would show.
+    return max(own.y - ahead.y * dot(own, ahead) + 0.12, 0.0) * under;
+}
+
+/// Where a corner of a bush goes when the car is there: under it, or beside its doors.
+fn gives_way(p: vec3<f32>, root: vec3<f32>) -> vec3<f32> {
     let arm = p - weather.car.xyz;
     if (dot(arm, arm) > 80.0) { return p; }
     let ahead = weather.ahead.xyz;
@@ -141,11 +165,6 @@ fn gives_way(p: vec3<f32>, root: vec3<f32>, grass: bool) -> vec3<f32> {
     let aside = dot(arm, right);
     let there = (1.0 - smoothstep(2.15, 2.6, along)) * smoothstep(-2.3 - weather.car.w, -2.1, along);
     let high = arm.y - ahead.y * along;
-    if (grass) {
-        let under = there * (1.0 - smoothstep(0.85, 1.1, abs(aside)));
-        // Just below the ground: lying on it, the blades' wide pictures would show.
-        return p - vec3<f32>(0.0, max(high + 0.12, 0.0) * under, 0.0);
-    }
     // One that stands in the car's way goes under it, one beside that leans out.
     let stands = dot(root - weather.car.xyz, right);
     let under = 1.0 - smoothstep(0.65, 0.95, abs(stands));

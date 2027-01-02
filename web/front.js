@@ -146,25 +146,29 @@ function step(by, held) {
 
 /** On the road only the menu's own keys are taken from the game. */
 function onTheRoad(move, code) {
-  if (move !== 'menu' && (code === 'pad' || !['back', 'settings'].includes(move))) return false;
-  if (photographs() && move !== 'settings') ['keydown', 'keyup'].forEach(type => key(type, 'KeyP'));
-  else stop(move === 'settings' ? 'settings' : '');
+  if (move !== 'menu' && (code === 'pad' || !['back', 'settings', 'map'].includes(move))) return false;
+  const straight = pages.has(move);
+  if (photographs() && !straight) ['keydown', 'keyup'].forEach(type => key(type, 'KeyP'));
+  else stop(straight ? move : '');
   return true;
 }
 
 moves((move, code, held) => {
-  if (!html.dataset.front) return false;
+  // Where there's no map, its key is the game's.
+  if (!html.dataset.front || move === 'map' && !pages.has('map')) return false;
   html.dataset.by = code === 'pad' ? 'pad' : 'keys';
   if (state === 'driving') return onTheRoad(move, code);
   const now = document.activeElement;
   const drives = !open && (move === 'go' || move === 'menu' || code === 'ArrowUp' && fresh && now === go && !held);
   if (drives) drive(code === 'pad' ? null : code);
   else if (move === 'back' || move === 'menu') back();
-  else if (move === 'settings') open === 'settings' ? back() : show('settings');
+  else if (move === 'settings' || move === 'map') open === move ? back() : show(move);
   else if (move === 'ok') {
     // A button or a link does this by itself when a key is pressed on it.
     if (code !== 'pad' && now?.matches('button, a')) return false;
     now?.ok ? now.ok() : front.contains(now) ? now.click() : focus(stops()[0]);
+  } else if (pages.get(open).does?.moves?.(move)) {
+    // The page knows better what lies that way.
   } else if (move === 'left' || move === 'right') {
     const by = move === 'left' ? -1 : 1;
     if (now?.change) now.change(by);
@@ -188,6 +192,7 @@ window.longDetourTurned = () => {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 window.longDetourCalm = () => calm.matches;
 
+front.addEventListener('leave', () => drive());
 front.addEventListener('focusin', event => mark(event.target));
 front.addEventListener('pointerdown', event => {
   if (event.target.closest('[data-stop], .back')) return;
@@ -228,6 +233,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !ME
 export function ready() {
   arrive(state);
   const first = asked.get('menu') ?? cameBack();
-  if (state === 'driving') return canvas.focus();
+  if (state === 'driving') {
+    canvas.focus();
+    // A page of the menu at some place on the way, such as `?at=2800&menu=map`: once the loading page is gone.
+    const soon = entries.has(asked.get('menu')) && setInterval(() => {
+      stop(asked.get('menu'));
+      if (state !== 'driving') clearInterval(soon);
+    }, 200);
+    return;
+  }
   show(entries.has(first) ? first : '');
 }

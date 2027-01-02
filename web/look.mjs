@@ -37,7 +37,7 @@ let missing = 0;
 for (const { name, query } of views) {
   const began = Date.now();
   // Five seconds after the start, or at the `still=` asked for, the game stands still: what moves is at the same place each time.
-  await browser.call('Page.navigate', { url: `${site.address}?scale=1&quality=high&${query}${/still=/.test(query) ? '' : '&still=5'}` });
+  await browser.call('Page.navigate', { url: `${site.address}?scale=1${/quality=/.test(query) ? '' : '&quality=high'}&${query}${/still=/.test(query) ? '' : '&still=5'}` });
   await wait(1);
   const late = wait(90).then(() => false);
   if (!await Promise.race([browser.started(), late])) {

@@ -3,7 +3,7 @@
 use super::{
     FRONT, HALF_BASE,
     coupe::{BUMPERS, Shapes},
-    paint::CREAM,
+    paint::{CREAM, PAINTS},
     shape::Shape,
     skin::ring,
 };
@@ -15,9 +15,18 @@ use std::f32::consts::{PI, TAU};
 /// How coarse the others are far away, metres.
 const FAR: f32 = 0.15;
 
-/// A car as one mesh, for far away: its colours are in the mesh.
-pub fn whole(shapes: &Shapes, wheel: &(Shape, Shape), paint: Color) -> Mesh {
-    joined(shapes, wheel, paint, FAR).mesh()
+/// A car as one mesh, for far away: its colours are in the mesh. One in each of the others' paints, as only
+/// that differs.
+pub fn in_each_paint(shapes: &Shapes, wheel: &(Shape, Shape)) -> impl Iterator<Item = Mesh> {
+    let (all, painted) = joined(shapes, wheel, FAR);
+    PAINTS[1..].iter().map(move |&(r, g, b)| {
+        let paint = Color::srgb(r, g, b).to_linear();
+        let mut one = all.clone();
+        for c in &mut one.colours[..painted] {
+            *c = [c[0] * paint.red, c[1] * paint.green, c[2] * paint.blue, 1.0];
+        }
+        one.mesh()
+    })
 }
 
 /// What casts a car's shadow, so that the rest of it is drawn only once a frame. It lies a little
@@ -32,7 +41,7 @@ pub fn shadow(shapes: &Shapes, wheel: &(Shape, Shape)) -> Shape {
         bumpers: shapes.bumpers.clone(),
         ..default()
     };
-    let mut shape = joined(&solid, wheel, Color::WHITE, COARSE);
+    let (mut shape, _) = joined(&solid, wheel, COARSE);
     for (p, n) in shape.positions.iter_mut().zip(&shape.normals) {
         *p = (Vec3::from(*p) - Vec3::from(*n) * UNDER).to_array();
     }
@@ -41,7 +50,7 @@ pub fn shadow(shapes: &Shapes, wheel: &(Shape, Shape)) -> Shape {
 
 /// You, some time ago: only a pale shape, lighter where it faces the sky and clearer at its sides.
 pub fn ghost_mesh(shapes: &Shapes, wheel: &(Shape, Shape)) -> Mesh {
-    let mut shape = joined(shapes, wheel, Color::WHITE, 0.05);
+    let (mut shape, _) = joined(shapes, wheel, 0.05);
     for (colour, [_, up, _]) in shape.colours.iter_mut().zip(&shape.normals) {
         let light = 0.65 + 0.35 * up;
         *colour = [light, light, light, 0.75 - 0.35 * up.abs()];
@@ -49,16 +58,11 @@ pub fn ghost_mesh(shapes: &Shapes, wheel: &(Shape, Shape)) -> Mesh {
     shape.mesh()
 }
 
-pub(super) fn joined(
-    shapes: &Shapes,
-    (tyre, rim): &(Shape, Shape),
-    paint: Color,
-    coarse: f32,
-) -> Shape {
+/// All of it in one, and how many of its first corners are painted: these are white.
+pub(super) fn joined(shapes: &Shapes, (tyre, rim): &(Shape, Shape), coarse: f32) -> (Shape, usize) {
     let mut all = Shape::default();
     let grey = |g: f32| LinearRgba::rgb(g, g, g);
     let mut join = |shape: &Shape, tint: LinearRgba, at: Transform| {
-        let shape = &shape.simpler(coarse);
         let first = all.positions.len() as u32;
         for (p, n) in shape.positions.iter().zip(&shape.normals) {
             all.positions
@@ -74,27 +78,37 @@ pub(super) fn joined(
         all.indices.extend(shape.indices.iter().map(|i| i + first));
     };
     let here = Transform::IDENTITY;
-    join(&shapes.paint, paint.to_linear(), here);
-    join(&shapes.chrome, grey(0.35), here);
+    let paint = shapes.paint.simpler(coarse);
+    join(&paint, LinearRgba::WHITE, here);
+    join(&shapes.chrome.simpler(coarse), grey(0.35), here);
     for (bumper, at) in shapes.bumpers.iter().zip(BUMPERS) {
-        join(bumper, grey(0.35), Transform::from_translation(at));
+        join(
+            &bumper.simpler(coarse),
+            grey(0.35),
+            Transform::from_translation(at),
+        );
     }
-    join(&shapes.matte, grey(1.0), here);
-    join(&shapes.cream, CREAM.to_linear(), here);
+    join(&shapes.matte.simpler(coarse), grey(1.0), here);
+    join(&shapes.cream.simpler(coarse), CREAM.to_linear(), here);
     // A window's colours say which pane it is.
     let mut glass = shapes.glass.clone();
     glass.colours.fill([1.0; 4]);
-    join(&glass, grey(0.02), here);
-    join(&shapes.tail, LinearRgba::rgb(0.35, 0.01, 0.01), here);
+    join(&glass.simpler(coarse), grey(0.02), here);
+    join(
+        &shapes.tail.simpler(coarse),
+        LinearRgba::rgb(0.35, 0.01, 0.01),
+        here,
+    );
+    let [tyre, rim] = [tyre, rim].map(|shape| shape.simpler(coarse));
     for i in 0..4 {
         let x = if i % 2 == 0 { -car::TRACK } else { car::TRACK } / 2.0;
         let z = if i < 2 { -HALF_BASE } else { HALF_BASE };
         let turn = if i % 2 == 0 { PI } else { 0.0 };
         let at = Transform::from_xyz(x, WHEEL_RADIUS, z).with_rotation(Quat::from_rotation_y(turn));
-        join(tyre, grey(1.0), at);
-        join(rim, grey(0.3), at);
+        join(&tyre, grey(1.0), at);
+        join(&rim, grey(0.3), at);
     }
-    all
+    (all, paint.positions.len())
 }
 
 /// Where the tyres meet the road no light gets in at all: without that a car seems to float.

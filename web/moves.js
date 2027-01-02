@@ -1,10 +1,10 @@
 // What a player asks of a menu, whichever way: with arrow keys or a gamepad. It calls
-// `on(move, code)`, where a move is 'up', 'down', 'left', 'right', 'ok', 'back', 'menu', 'settings'
-// or 'go', and takes the key from the game when that answers true.
+// `on(move, code)`, where a move is 'up', 'down', 'left', 'right', 'ok', 'back', 'menu', 'settings',
+// 'map' or 'go', and takes the key from the game when that answers true.
 
 const KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyS: 'down', KeyA: 'left', KeyD: 'right',
-  Escape: 'back', KeyO: 'settings', KeyW: 'go', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok',
+  Escape: 'back', KeyO: 'settings', KeyM: 'map', KeyW: 'go', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok',
 };
 /** These may be held, to go on through a list. */
 const AGAIN = ['up', 'down', 'left', 'right'];

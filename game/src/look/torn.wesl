@@ -65,3 +65,23 @@ fn torn(at: vec3<f32>, strain: f32, pixel: f32) -> Torn {
     out.primer = clamp(max(flaked * smoothstep(0.55, 0.9, strain) * 0.8, smoothstep(0.62, 0.72, (fine * 0.35 + rough * 0.65) * (0.72 + 0.42 * rubbed)) * smoothstep(0.0, 0.3, rubbed)) * far, 0.0, 1.0);
     return out;
 }
+
+/// The same folds and splits for a weak card, without the fine scratches: a third of the noise, which is
+/// most of what a wreck costs to paint.
+fn torn_plainly(at: vec3<f32>, strain: f32, pixel: f32) -> Torn {
+    let bowed = at + 0.07 * (blots(at * 3.1) - 0.5);
+    const ONE: vec3<f32> = vec3<f32>(1.1, 1.9, 3.3);
+    const TWO: vec3<f32> = vec3<f32>(-4.3, 2.6, 3.0);
+    let a = folds(bowed, ONE, pixel);
+    let b = folds(bowed, TWO, pixel);
+    let much = smoothstep(0.06, 0.6, strain);
+    let gap = split(bowed, ONE, strain);
+    let lip = (1.0 - smoothstep(0.0, max(0.014, pixel), gap.x)) * gap.z;
+    let flaked = smoothstep(0.50, 0.62, blots(at * 12.0) * 0.85 + 0.22 * strain);
+    var out: Torn;
+    out.tilt = (normalize(ONE) * (a.x * 0.20 + gap.y * lip * 0.5) + normalize(TWO) * b.x * 0.14) * much;
+    out.bare = max(max(a.y, b.y) * much * flaked, lip);
+    out.primer = flaked * smoothstep(0.55, 0.9, strain) * 0.6;
+    out.open = (1.0 - smoothstep(-0.5 * pixel, 0.5 * pixel, gap.x)) * gap.z;
+    return out;
+}

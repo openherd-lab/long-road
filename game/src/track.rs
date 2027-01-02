@@ -21,6 +21,8 @@ mod signs;
 mod stand;
 mod surface;
 
+pub use surface::Waiting;
+
 use crate::{
     camera::CameraSet,
     drive::Drive,

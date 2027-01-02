@@ -35,6 +35,29 @@ pub(super) fn first(road: &TheRoad, asked: Option<f32>) -> (Way, f32) {
 }
 
 impl Drive {
+    /// A whole car on another road, or elsewhere on this one, with you in it. Of the miles it's the
+    /// same round as now.
+    pub fn jump_to(&mut self, way: Way, along: f32, road: &TheRoad) {
+        let round = road.0.began(self.s).z;
+        let along = match way {
+            Way::Long => {
+                let once = road.0.len() as f32 * road::MILE;
+                (self.s / once).floor() * once + along
+            }
+            Way::Side => along.max(PAST_FORK),
+            Way::Lap => along,
+        };
+        let z = match way {
+            Way::Long => 0.0,
+            _ => road.0.on(way, along).pos.z + round,
+        };
+        *self = Self {
+            life: self.life + 1,
+            alone: self.alone,
+            ..Self::at(road, way, along, z)
+        };
+    }
+
     /// Keeps to the road it's on, even far out in the woods, until it's on another one's asphalt.
     pub fn locate(&mut self, road: &TheRoad) {
         let (x, z) = (self.car.pos.x, self.car.pos.z);
@@ -174,6 +197,38 @@ mod tests {
         assert_eq!(moved(Way::Lap, 20.0), 0);
         assert_eq!(moved(Way::Side, 1500.0), 0);
         assert!(moved(Way::Side, 100.0) > 3 && moved(Way::Long, 2800.0) > 3);
+    }
+
+    /// From anywhere to anywhere, in the second round of the miles too.
+    #[test]
+    fn it_jumps_to_any_road() {
+        let road = TheRoad(Road::world());
+        let once = road.0.len() as f32 * road::MILE;
+        for round in [0.0, once] {
+            let mut drive = Drive::at(&road, Way::Long, round + 400.0, 0.0);
+            let places = [
+                (Way::Lap, 20.0),
+                (Way::Side, 900.0),
+                (Way::Long, 5000.0),
+                (Way::Lap, 2300.0),
+                (Way::Long, 60.0),
+            ];
+            for (i, (way, along)) in places.into_iter().enumerate() {
+                drive.jump_to(way, along, &road);
+                let meant = if way == Way::Long {
+                    round + along
+                } else {
+                    along
+                };
+                drive.locate(&road);
+                assert!(drive.way == way, "{i} of round {round}");
+                assert!((drive.along - meant).abs() < 1.0, "{} {meant}", drive.along);
+                assert_eq!(drive.life, i as u32 + 1);
+                let began = road.0.began(round + 1.0).z;
+                let off = drive.car.pos.z - began - road.0.on(way, along).pos.z;
+                assert!(off.abs() < 10.0, "{off} m from where it should be");
+            }
+        }
     }
 
     #[test]

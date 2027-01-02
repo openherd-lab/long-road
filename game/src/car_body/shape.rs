@@ -3,12 +3,10 @@
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
+    platform::collections::HashMap,
     prelude::*,
 };
-use std::{
-    collections::HashMap,
-    f32::consts::{PI, TAU},
-};
+use std::f32::consts::{PI, TAU};
 
 pub fn hex(c: u32) -> LinearRgba {
     Color::srgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8).to_linear()
@@ -79,7 +77,7 @@ impl Shape {
     /// The same with fewer triangles: corners within `size` metres that face much the same way
     /// become one. Your own car keeps all of its own.
     pub fn simpler(&self, size: f32) -> Shape {
-        let mut kept: HashMap<[i32; 4], (u32, f32)> = HashMap::new();
+        let mut kept: HashMap<[i32; 4], (u32, f32)> = HashMap::default();
         let mut simple = Shape {
             colour: self.colour,
             ..default()

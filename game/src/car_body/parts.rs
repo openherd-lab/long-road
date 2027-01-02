@@ -11,7 +11,7 @@ use super::{
     panels::{PANELS, Panel},
     set::{Look, Set},
     shape::Shape,
-    simple::{beam_mesh, ghost_mesh, shade_mesh, whole},
+    simple::{beam_mesh, ghost_mesh, in_each_paint, shade_mesh},
 };
 use crate::{
     dents::{Lamp, Metal},
@@ -84,9 +84,8 @@ fn from_far(
     wheel: &(Shape, Shape),
     meshes: &mut Assets<Mesh>,
 ) -> Vec<Handle<Mesh>> {
-    PAINTS[1..]
-        .iter()
-        .map(|&(r, g, b)| meshes.add(whole(shapes, wheel, Color::srgb(r, g, b))))
+    in_each_paint(shapes, wheel)
+        .map(|mesh| meshes.add(mesh))
         .collect()
 }
 

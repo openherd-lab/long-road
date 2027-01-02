@@ -1,6 +1,7 @@
 // Where the processor's time goes, by function: for a build with names (`NAMES=1 web/build.sh`).
 // Nothing is drawn, so it's only the game's own work. Waiting for the drawing counts, too: without a
-// graphics card most of `writeBuffer` is that. `--card` draws with the computer's card, without a limit.
+// graphics card most of `writeBuffer` is that. `--card` draws with the computer's card, and
+// without the screen's limit on frames, except for the start.
 // `--start` looks at the start instead: from the page's first moment until the game has drawn a picture.
 // node web/profile.mjs DIST [--start] [--card] [--quality high] [--try nomirror] [--at 60] [--seconds 20]
 //   [--size 1920x1080] [--lines 45] [--save x.cpuprofile] [--also 'place=track&car=racer']
@@ -54,7 +55,7 @@ function print(title, sum, frames) {
 }
 
 const site = await serve(dist);
-const browser = await open(...values.size.split('x').map(Number), { card: values.card });
+const browser = await open(...values.size.split('x').map(Number), { card: values.card, free: values.card && !values.start });
 try {
   await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.frames_ = 0;
