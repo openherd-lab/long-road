@@ -1,7 +1,4 @@
-yardout place=track&car=racer&at=10&cam=-1426.9,62.6,-1849.7,29,3
-gate place=track&car=racer&at=10&cam=-1434.7,62.6,-1885.3,-162,3
-yard place=track&car=racer&at=10&cam=-1397.5,62.4,-1879.3,135,3
 arrive place=side&at=1990
-start place=track&car=racer&at=10
-pits place=track&car=racer&at=-100
-long at=1200
+gate place=track&car=racer&at=10&cam=-1434.7,62.6,-1885.3,-162,3
+yardout place=track&car=racer&at=10&cam=-1426.9,62.6,-1849.7,29,-4
+night place=side&at=1990&weather=1,0,0,0
