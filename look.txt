@@ -1,0 +1,7 @@
+build lap92a
+a crash=tree&at=300&still=8&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+b crash=corner&at=300&still=5&car=ironvale&quality=low&cam=1.5,0.95,-2.9,140,-14&try=beside
+c at=2000&still=6&light=rain
+d at=5000&still=5
+e place=side&at=1500&still=5&try=world
+f menu=map&try=world
