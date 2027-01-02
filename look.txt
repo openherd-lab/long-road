@@ -1,0 +1,4 @@
+build turf2
+t1700 place=track&car=racer&at=1700&quality=low
+t3000 place=track&car=racer&at=3000&quality=low
+n1700 place=track&car=racer&at=1700&quality=normal
