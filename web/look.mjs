@@ -45,7 +45,7 @@ for (const { name, query } of views) {
     missing++;
     continue;
   }
-  await wait(8);
+  await wait(20);
   await writeFile(join(out, `${name}.png`), await browser.page());
   console.log(`${name}, after ${((Date.now() - began) / 1000).toFixed(0)} s`);
 }
