@@ -1,0 +1,9 @@
+build lap90
+sun at=45&cam=12,1.5,-66,35,6&light=morning&still=5
+lamps at=900&light=night&still=5
+rear at=2000&light=dusk&still=5
+fire at=5880&light=night&still=12&try=fireworks
+track place=track&car=racer&still=5
+road at=300&still=5
+rain at=300&light=rain&still=5
+crash at=300&crash=tree&still=3
