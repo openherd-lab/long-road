@@ -10,7 +10,7 @@ mod light;
 mod seats;
 
 pub use card::card;
-pub use dash::{DIAL_Y, DIAL_Z, DIALS, MIRROR, mirror_at, mirror_looks, points, scales};
+pub use dash::{MIRROR, mirror_at, mirror_looks};
 pub use light::Light;
 
 use super::{

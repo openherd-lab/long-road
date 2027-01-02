@@ -1,7 +1,6 @@
-//! You, at the wheel: seen through the windows, and from the driver's seat your hands on the rim.
+//! You, at the wheel: seen through the windows.
 
 use crate::{
-    camera::{Fixed, MainCamera, View},
     car_body::from_artist,
     drive::{Drive, DriveSet},
     drivers::Place,
@@ -55,11 +54,9 @@ fn at_the_wheel(steer: f32, push: Vec2, greets: f32) -> Pose {
 }
 
 fn sit(
-    (drive, you, view): (Res<Drive>, Res<You>, Res<View>),
+    (drive, you): (Res<Drive>, Res<You>),
     greets: Res<Greets>,
     time: Res<Time>,
-    // Photo mode and the like take the camera out of the car.
-    away: Query<(), (With<MainCamera>, With<Fixed>)>,
     mut people: Query<(&mut Transform, &mut Visibility, &mut Held)>,
     mut push: Local<Vec2>,
 ) {
@@ -83,6 +80,4 @@ fn sit(
     *push = push.lerp(felt.clamp_length_max(2.0), share);
     let steer = (car.wheels[0].steer + car.wheels[1].steer) / 2.0;
     held.0 = at_the_wheel(steer, *push, greets.your_hand());
-    // One doesn't see one's own head.
-    held.0.headless = *view == View::Seat && away.is_empty();
 }

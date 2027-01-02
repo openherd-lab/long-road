@@ -1,20 +1,14 @@
-//! What you see from the driver's seat: the dashboard with its dials, the wheel, and the inside of
-//! the roof. Only your own car has them, and only while you sit in it.
+//! Where whoever drives sits, and the steering wheel: one sees both through the windows.
 
 use super::{
-    Body,
-    cabin::{DIAL_Y, DIAL_Z, DIALS, STEEL, points, scales},
+    cabin::STEEL,
     coupe::BLACK,
-    model::{Which, chosen, which},
-    paint::WARM,
-    parts::{Material, Parts},
+    model::{Which, which},
+    parts::Parts,
     shape::{Shape, hex, steel},
 };
-use crate::{
-    camera::{Fixed, MainCamera, View},
-    drive::Drive,
-};
-use bevy::{light::NotShadowCaster, prelude::*};
+use crate::drive::Drive;
+use bevy::prelude::*;
 use std::f32::consts::TAU;
 
 /// What's round whoever drives, in the car.
@@ -23,86 +17,57 @@ pub struct Seat {
     /// Their eyes, and where their feet would be if they stood up.
     pub eye: Vec3,
     pub feet: Vec3,
+    /// Where the camera on the bonnet is: before the windscreen, or just over it.
+    pub bonnet: Vec3,
     /// The middle of the steering wheel, how far it leans towards them, and how large it is.
     wheel: Vec3,
     lean: f32,
     rim: f32,
-    /// The middle of each dial with a needle, speed and revolutions, and what it shows at most: km/h
-    /// and turns a minute.
-    dials: [(Vec3, f32); 2],
-    /// So many times as long as ours.
-    needle: f32,
-    /// Where each needle points at nothing and at the most, radians to the right of upwards. None:
-    /// as on ours.
-    sweeps: Option<[[f32; 2]; 2]>,
-    /// How far the dials lean back, radians.
-    tilt: f32,
     /// How far the knees are bent, radians. In a low car the legs are nearly straight.
     pub knees: f32,
 }
+
+/// Right for every low car.
+const OVER: Vec3 = Vec3::new(0.0, 1.12, -0.35);
 
 /// In the coupe made in code, which others drive too.
 pub const OURS: Seat = Seat {
     eye: Vec3::new(-0.33, 1.085, 0.17),
     feet: Vec3::new(-0.33, -0.51, 0.04),
+    bonnet: OVER,
     wheel: Vec3::new(-0.33, 0.905, -0.10),
     lean: -0.42,
     rim: RIM,
-    dials: [
-        (Vec3::new(DIALS[0].0, DIAL_Y, DIAL_Z + 0.003), DIALS[0].1),
-        (Vec3::new(DIALS[1].0, DIAL_Y, DIAL_Z + 0.003), DIALS[1].1),
-    ],
-    needle: 1.0,
-    sweeps: None,
-    tilt: 0.0,
     knees: 0.35,
 };
 
-/// Its own numbers are miles an hour.
 const IRONVALE: Seat = Seat {
     eye: Vec3::new(-0.3635, 0.965, 0.17),
     feet: Vec3::new(-0.3635, -0.63, 0.04),
+    bonnet: OVER,
     wheel: Vec3::new(-0.3635, 0.7085, -0.103),
     lean: -0.452,
     rim: 0.170,
-    dials: [
-        (Vec3::new(-0.4265, 0.6655, -0.293), 160.0 * 1.609),
-        (Vec3::new(-0.287, 0.6655, -0.293), 8000.0),
-    ],
-    needle: 1.35,
-    sweeps: Some([[-2.0944, 2.0944]; 2]),
-    tilt: 0.0,
     knees: 0.05,
 };
 
 const HOWL: Seat = Seat {
     eye: Vec3::new(-0.3147, 1.0, -0.02),
     feet: Vec3::new(-0.3147, -0.60, -0.12),
+    bonnet: Vec3::new(0.0, 1.24, -0.72),
     wheel: Vec3::new(-0.3147, 0.766, -0.416),
     lean: -0.2618,
     rim: 0.170,
-    dials: [
-        (Vec3::new(-0.421, 0.729, -0.539), 240.0),
-        (Vec3::new(-0.211, 0.729, -0.539), 8000.0),
-    ],
-    needle: 1.24,
-    // As `tools/dials.py` draws its faces.
-    sweeps: Some([[-1.867, 1.856], [-1.826, 2.238]]),
-    tilt: 0.265,
     knees: 0.05,
 };
 
-/// Its maker's display shows nothing yet.
 const RACER: Seat = Seat {
     eye: Vec3::new(-0.35, 0.87, 0.25),
     feet: Vec3::new(-0.35, -0.72, 0.1),
+    bonnet: OVER,
     wheel: Vec3::new(-0.35, 0.625, -0.27),
     lean: -0.3,
     rim: 0.15,
-    dials: HOWL.dials,
-    needle: 0.0,
-    sweeps: None,
-    tilt: 0.0,
     knees: 0.05,
 };
 
@@ -120,12 +85,6 @@ const RIM: f32 = 0.155;
 const GEARING: f32 = 5.0;
 
 impl Seat {
-    /// Where the lamp of the dials is, before them and a little over them, and what it's aimed at.
-    pub fn lamp(&self) -> [Vec3; 2] {
-        let middle = self.dials[0].0.midpoint(self.dials[1].0);
-        [middle + Vec3::new(0.0, 0.05, 0.10), middle]
-    }
-
     /// The rim, 1 long from its middle: turned with the front wheels, by at most `most` radians.
     pub fn rim(&self, steer: f32, most: f32) -> Transform {
         let turn = (steer * GEARING).clamp(-most, most);
@@ -139,27 +98,10 @@ impl Seat {
             Quat::from_rotation_x(self.lean) * Quat::from_rotation_z(-steer * GEARING),
         )
     }
-
-    /// Which way the needle of this dial points, at this share of what it shows at most.
-    fn points(&self, dial: usize, share: f32) -> Quat {
-        let turn = self.sweeps.map_or_else(
-            || points(share),
-            |sweeps| {
-                let [from, to] = sweeps[dial];
-                from + (to - from) * share.clamp(0.0, 1.0)
-            },
-        );
-        Quat::from_rotation_x(-self.tilt) * Quat::from_rotation_z(-turn)
-    }
 }
 
-/// Seen from this seat only.
-#[derive(Component)]
-pub struct Within;
 #[derive(Component)]
 pub struct SteeringWheel;
-#[derive(Component)]
-pub struct Needle(usize);
 
 pub fn wheel() -> Shape {
     let mut s = Shape {
@@ -212,104 +154,24 @@ pub fn wheel_in_place() -> Shape {
     s
 }
 
-fn needle() -> Shape {
-    let mut s = Shape::default();
-    s.tube(&[Vec3::Y * -0.007, Vec3::Y * 0.033], 0.0010, 4);
-    s
+pub fn furnish(car: &mut ChildSpawnerCommands, parts: &mut Parts, meshes: &mut Assets<Mesh>) {
+    car.spawn((
+        SteeringWheel,
+        Mesh3d(meshes.add(parts.steering.take().unwrap_or_else(wheel).mesh())),
+        MeshMaterial3d(parts.paints.yours[1].clone()),
+        seat().turned(0.0),
+    ));
 }
 
-/// What the strokes and the needles are made of.
-pub fn glowing() -> StandardMaterial {
-    StandardMaterial {
-        base_color: Color::srgb(0.85, 0.82, 0.74),
-        perceptual_roughness: 0.7,
-        emissive: WARM * 0.35,
-        ..default()
-    }
-}
-
-pub fn furnish(
-    car: &mut ChildSpawnerCommands,
-    parts: &mut Parts,
-    glow: Material,
-    meshes: &mut Assets<Mesh>,
-) {
-    let matte = &parts.paints.yours[1].clone();
-    let mut part = |shape: Shape, material: &Material, at: Transform| {
-        car.spawn((
-            Mesh3d(meshes.add(shape.mesh())),
-            MeshMaterial3d(material.clone()),
-            at,
-        ))
-        .id()
-    };
-    let (seat, theirs) = (seat(), parts.steering.take());
-    let wheel = part(theirs.unwrap_or_else(wheel), matte, seat.turned(0.0));
-    // An artist's dials have their own strokes.
-    let mut within = Vec::new();
-    if !chosen() {
-        within.push(part(scales(), &glow, Transform::IDENTITY));
-    }
-    let needles = seat.dials.map(|(at, _)| {
-        let size = Vec3::new(1.0, seat.needle, 1.0);
-        part(
-            needle(),
-            &glow,
-            Transform::from_translation(at).with_scale(size),
-        )
-    });
-    within.extend(needles);
-    let mut commands = car.commands();
-    commands.entity(wheel).insert(SteeringWheel);
-    for (i, needle) in needles.into_iter().enumerate() {
-        commands.entity(needle).insert(Needle(i));
-    }
-    for one in within {
-        commands
-            .entity(one)
-            .insert((Within, NotShadowCaster, Visibility::Hidden));
-    }
-}
-
-pub fn sit(
-    view: Res<View>,
-    // Photo mode and the like take the camera out of the car.
-    away: Query<(), (With<MainCamera>, With<Fixed>)>,
-    mut within: Query<(&mut Visibility, Option<&SpotLight>), With<Within>>,
-) {
-    let inside = *view == View::Seat && away.is_empty();
-    let shown = |yes: bool| {
-        if yes {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        }
-    };
-    for (mut part, lamp) in &mut within {
-        // A lamp that's off would still be worked out for every pixel it could reach.
-        let lit = lamp.is_none_or(|lamp| lamp.intensity > 0.0);
-        part.set_if_neq(shown(inside && lit));
-    }
-}
-
-pub fn handle(
-    drive: Res<Drive>,
-    mut wheel: Single<&mut Transform, (With<SteeringWheel>, Without<Needle>)>,
-    mut needles: Query<(&Needle, &mut Transform), Without<Body>>,
-) {
-    let car = &drive.car;
-    let steer = (car.wheels[0].steer + car.wheels[1].steer) / 2.0;
-    let seat = seat();
-    wheel.set_if_neq(seat.turned(steer));
-    for (needle, mut at) in &mut needles {
-        let now = [car.speed().abs() * 3.6, car.rpm][needle.0];
-        at.rotation = seat.points(needle.0, now / seat.dials[needle.0].1);
-    }
+pub fn handle(drive: Res<Drive>, mut wheel: Single<&mut Transform, With<SteeringWheel>>) {
+    let wheels = &drive.car.wheels;
+    wheel.set_if_neq(seat().turned((wheels[0].steer + wheels[1].steer) / 2.0));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::car_body::packed::Packed;
 
     #[test]
     fn the_wheel_turns_the_way_the_car_does() {
@@ -323,13 +185,25 @@ mod tests {
         }
     }
 
+    /// The pickup's cab is high and far ahead: its roof once covered half the picture.
     #[test]
-    fn needles_go_from_left_to_right() {
-        for seat in [OURS, IRONVALE, HOWL] {
-            for dial in 0..2 {
-                let tip = |share: f32| seat.points(dial, share) * Vec3::Y;
-                assert!(tip(0.0).x < 0.0 && tip(1.0).x > 0.0 && tip(0.5).y > 0.9);
-                assert!(tip(0.3).x < tip(0.6).x);
+    fn the_camera_on_the_bonnet_is_outside() {
+        let cars: [(Seat, &'static [u8]); 3] = [
+            (HOWL, include_bytes!("../../assets/car/howl.bin")),
+            (IRONVALE, include_bytes!("../../assets/car/ironvale.bin")),
+            (RACER, include_bytes!("../../assets/car/racer.bin")),
+        ];
+        for (seat, file) in cars {
+            let (mut packed, eye) = (Packed(file), seat.bonnet);
+            // The body, before the wheels, the doors and what's under them.
+            for _ in 0..4 {
+                let near = packed
+                    .shape()
+                    .positions
+                    .into_iter()
+                    .filter(|p| p[0].abs() < 0.35 && (p[2] - eye.z).abs() < 0.08);
+                let top = near.map(|p| p[1]).fold(0.0, f32::max);
+                assert!(top + 0.03 < eye.y, "{top} m high at {eye}");
             }
         }
     }

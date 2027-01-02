@@ -212,7 +212,6 @@ fn view(name: &str) -> View {
     match name {
         "chase" => View::Chase,
         "bonnet" => View::Bonnet,
-        "seat" => View::Seat,
         _ => usage(),
     }
 }
@@ -233,7 +232,7 @@ fn usage() -> ! {
          long-detour --screenshot out.png  take a picture, with no screen needed\n\
          \x20   --at S                      the car starts S metres along the road, 100 if left out\n\
          \x20   --speed V                   at V m/s, 22 if left out\n\
-         \x20   --view chase|bonnet|seat     where it's seen from\n\
+         \x20   --view chase|bonnet          where it's seen from\n\
          \x20   --walk right,ahead,turn,up  on foot, so far from the car; with --speed 0\n\
          \x20   --row out,turn,up           in the rowing boat of that mile, so far out; with --speed 0\n\
          \x20   --hud yes                   with the speed and the keys on it\n\

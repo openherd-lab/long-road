@@ -21,8 +21,6 @@ pub const PAINTS: [(f32, f32, f32); 7] = [
 pub const CREAM: Color = Color::srgb(0.80, 0.76, 0.66);
 
 pub const LENS_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.85, 0.6);
-/// The lamps of the dials.
-pub const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.72, 0.40);
 pub const TAIL_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.014, 0.018);
 const AMBER_GLOW: LinearRgba = LinearRgba::rgb(5.0, 1.15, 0.02);
 /// How bright, driving and braking. They are never quite dark: it's evening.

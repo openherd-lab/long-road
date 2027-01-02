@@ -74,7 +74,7 @@ The second makes the file up to a fifth smaller to download and changes no corne
 
 **A car its maker painted.** `?car=howl` is the Iron Howl, a worn pickup by dark_igorek. Its rust and scratches are pictures, so it has coordinates in its meshes and two sheets beside them: colour (`howl.webp`), and how open, rough and metallic it is (`howl_orm.webp`). `tools/painted.py MODEL.glb NAME` packs it, and any other car by the same maker. Its doors and its bonnet open and come off like the Ironvale's (`howl.rs`); its tail is one piece. `?car=racer` is the car for the race track, by toddeppe, made in the same way with `tools/racer.py`, which also paints over the real names on it. Both have their own two materials, `Paints::yours`, and their rear wheels are others than its front ones. Nothing opens on it so far.
 
-For another car: its own short script beside that one, an entry in `Which` and its `Stance` in `game/src/car_body/model.rs`, its name in `CARS` in `web/quality.js`, its `Seat` in `seat.rs` (eyes, steering wheel, dials), and, if it opens, its hinges as in `ironvale.rs`. Only models with a free licence, CC0, CC-BY or MIT, and no real makes. By tidy-pepper-76.
+For another car: its own short script beside that one, an entry in `Which` and its `Stance` in `game/src/car_body/model.rs`, its name in `CARS` in `web/quality.js`, its `Seat` in `seat.rs` (eyes, feet, steering wheel), and, if it opens, its hinges as in `ironvale.rs`. Only models with a free licence, CC0, CC-BY or MIT, and no real makes. By tidy-pepper-76.
 
 ## Parts of the coupe's body
 
@@ -97,13 +97,15 @@ To see the doors open: `--open 0,1,0,0` (left door, right door, bonnet, boot lid
 Everything inside your car is in `game/src/car_body/cabin.rs` and the folder beside it, all made in code:
 
 - `seats.rs`: a `Pad` is one cushion. Give it a line to follow, a width, a thickness and a number of pleats, and it sews itself. The seats, their headrests and the bench are ten of them.
-- `dash.rs`: the dashboard, the dials with their figures, the radio, the column, the pedals and the mirror.
+- `dash.rs`: the dashboard, the dials, the radio, the column, the pedals and the mirror.
 - `card.rs`: what a door has on its inner side.
 - `light.rs`: how much daylight gets where. It comes in only at the windows, so each corner looks for them once, when the car is built, and keeps the answer in its colour.
 
-Its sizes come from whoever sits in it (`Place::coupe` in `game/src/drivers.rs`): the knees are at z = -0.37 and the ankles at z = -0.76. Move the driver, and the pedals and the seat have to follow. The needles and the steering wheel move by themselves in `seat.rs`. The other cars have the same cabin with far fewer corners, as one only sees it through their glass.
+Its sizes come from whoever sits in it (`Place::coupe` in `game/src/drivers.rs`): the knees are at z = -0.37 and the ankles at z = -0.76. Move the driver, and the pedals and the seat have to follow. The steering wheel turns by itself in `seat.rs`. The other cars have the same cabin with far fewer corners, as one only sees it through their glass.
 
-To look at it: `--view seat`, or `--open 0,1,0,0 --orbit 75,16,2.6` from beside the car. By mighty-raven-66.
+To look at it: `--open 0,1,0,0 --orbit 75,16,2.6` from beside the car. By mighty-raven-66.
+
+**There's no view from the driver's seat.** There was one until January 2027, and the insides weren't good enough beside the rest of the game. It may come back with an inside that holds up next to the outside: `git log -S'View::Seat'` finds what it was made of.
 
 ## What it's made of
 

@@ -65,8 +65,6 @@ pub struct Pose {
     pub turns: [Quat; JOINTS],
     /// Where the rucksack is from where it is on the back.
     pub pack: Vec3,
-    /// Without a head, for whoever looks out of it.
-    pub headless: bool,
 }
 
 impl Default for Pose {
@@ -76,7 +74,6 @@ impl Default for Pose {
             lift: 0.0,
             turns: [Quat::IDENTITY; JOINTS],
             pack: Vec3::ZERO,
-            headless: false,
         };
         for (i, out) in [-1.0, 1.0].into_iter().enumerate() {
             pose.turns[ARM[i]] = Quat::from_rotation_z(0.10 * out);
@@ -94,7 +91,6 @@ impl Pose {
             lift: self.lift.lerp(to.lift, share),
             turns: std::array::from_fn(|i| self.turns[i].slerp(to.turns[i], share)),
             pack: self.pack.lerp(to.pack, share),
-            headless: to.headless,
         }
     }
 
@@ -203,14 +199,7 @@ impl Pose {
             PACK => at - REST[on].1 + self.pack,
             _ => at - REST[on].1,
         };
-        let size = if i == HEAD && self.headless {
-            0.001
-        } else {
-            1.0
-        };
-        Transform::from_translation(at)
-            .with_rotation(self.turns[i])
-            .with_scale(Vec3::splat(size))
+        Transform::from_translation(at).with_rotation(self.turns[i])
     }
 
     /// Where a joint is in the whole body.
