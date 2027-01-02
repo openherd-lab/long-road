@@ -67,9 +67,9 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
 }
 
 /// Short, in soft patches from deep green to dry yellow a step or two wide, with the broad bands a mower
-/// leaves. From afar paler. `wide`: metres of ground in a pixel, the way it has most of them. On a bank that
+/// leaves. From afar paler. `c` and `high`: the photograph of grass, and how high it stands there. `wide`: metres of ground in a pixel, the way it has most of them. On a bank that
 /// faces us that's little even far off, and one sees its tufts; flat land runs together.
-fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32, wide: f32) -> vec3<f32> {
+fn mown(c: vec3<f32>, high: f32, p: vec2<f32>, medium: f32, dist: f32, wide: f32) -> vec3<f32> {
     let band = smoothstep(0.35, 0.65, noise(vec2<f32>(p.x * 0.33 + p.y * 0.05, p.y * 0.02) + 3.0));
     // Single bunches of blades, until they'd be finer than a pixel.
     let near = 1.0 - smoothstep(0.07, 0.20, wide);
@@ -77,13 +77,16 @@ fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32, wide: f32) -> vec3<f
     // Their dark feet and bright tips, and finer ones between them. Blades near us have their own.
     let fine = 1.0 - smoothstep(0.15, 0.40, wide);
     let tufts = ((bunch - 0.5) * 0.8 * near + (noise(p * 2.1 + 3.0) - 0.5) * 0.7 * fine) * smoothstep(14.0, 28.0, dist);
+    // The photograph's own blades: dark between them, pale where they stand up. 0.41 is its mean, so the turf is
+    // as light as before. It's filtered as it's read: the blades fade by themselves as they get small.
+    let blades = clamp((high - 0.41) * mix(4.0, 7.0, smoothstep(6.0, 20.0, dist)), -0.7, 0.9);
     let patchy = noise(p * 0.42 + 17.0) * 0.45 + noise(p * 1.15 + 5.0) * 0.27 + bunch * 0.16 * near + medium * 0.12 + 0.08 * (1.0 - near);
     // From afar the patches run together, or a bank looks like a cow's hide: what's left are broad, soft ones.
     let broad = 0.22 + 0.55 * (noise(p * 0.06 + 51.0) - 0.5);
     let dry = mix(smoothstep(0.46, 0.74, patchy), broad, 0.75 * smoothstep(20.0, 55.0, dist));
     let grass = mix(vec3<f32>(0.010, 0.040, 0.003), vec3<f32>(0.082, 0.084, 0.018), dry);
     // Seen flat, one looks at the blades' pale tips.
-    return mix(c * 0.54, grass, 0.9) * (1.0 + tufts) * mix(0.9, 1.1, band) * mix(1.0, 1.9, smoothstep(12.0, 80.0, dist));
+    return mix(c * 0.54, grass, 0.9) * (1.0 + tufts + blades) * mix(0.9, 1.1, band) * mix(1.0, 1.9, smoothstep(12.0, 80.0, dist));
 }
 
 /// How near the water is to standing on it, 0 to 1: flat hollows with ragged edges, drawn out along the track.
