@@ -118,6 +118,13 @@ pub struct Mirror {
     off: bool,
 }
 
+impl Mirror {
+    /// After a jump to another place nobody has seen the road dry, so it's wet from the first picture on.
+    pub fn comes_at_once(&mut self) {
+        self.up = 1.0;
+    }
+}
+
 impl FromWorld for Mirror {
     fn from_world(world: &mut World) -> Self {
         // A picture doesn't wait for that.
