@@ -91,6 +91,8 @@ pub struct Battered {
     dark: [bool; 4],
     /// Which wheels had: front left and right, rear left and right.
     gone: [bool; 4],
+    /// Which wheels are drawn as gone; `None` until they've been looked at in this life.
+    bare: Option<[bool; 4]>,
     /// Which pieces had: see `brittle::snapped`.
     snapped: [bool; brittle::PIECES],
     wait: f32,

@@ -106,9 +106,11 @@ pub fn part(
     for (mut hurt, pose, children) in &mut cars {
         let (car, _) = all.car(hurt.who);
         let lost = car.bent.lost;
-        if lost == hurt.gone && lost == [false; 4] {
+        // A new life has new wheels, and the old one's may be hidden still.
+        if hurt.bare == Some(lost) {
             continue;
         }
+        hurt.bare = Some(lost);
         // What was gone before a crash that's watched again isn't lost once more.
         if tape.rewound {
             hurt.gone = lost;
@@ -218,7 +220,8 @@ pub fn scrape(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{drive::Drive, tumble::Flat};
+    use crate::{drive::Drive, sound::Around, traffic::Others, tumble::Flat};
+    use bevy::ecs::system::RunSystemOnce;
     use car::STEP;
     use robot::crash::Kind;
 
@@ -265,6 +268,63 @@ mod tests {
         assert_eq!(lost(Kind::Corner, 1.0), 1);
         for kind in [Kind::Tree, Kind::Rail, Kind::Bush, Kind::Cones] {
             assert_eq!(lost(kind, 1.0), 0, "{kind:?}");
+        }
+    }
+
+    /// How many of your wheels aren't drawn, after one more frame.
+    fn hidden(app: &mut App) -> usize {
+        app.update();
+        let mut wheels = app.world_mut().query::<(&WheelOf, &Visibility)>();
+        let wheels = wheels.iter(app.world());
+        wheels
+            .filter(|(_, seen)| **seen == Visibility::Hidden)
+            .count()
+    }
+
+    /// After R, and while the crash is watched again with V.
+    #[test]
+    fn a_whole_car_has_all_its_wheels_again() {
+        for again in [false, true] {
+            let road = TheRoad::default();
+            let (drive, others) =
+                Drive::before_crash(Kind::Corner, 300.0, &road).expect("a place for it");
+            let mut app = App::new();
+            app.init_resource::<Time>()
+                .init_resource::<Tape>()
+                .init_resource::<Rolling>()
+                .init_resource::<Sparks>()
+                .init_resource::<Around>()
+                .insert_resource(road)
+                .insert_resource(drive)
+                .insert_resource(Others(others))
+                .add_systems(Update, (super::super::knocks, part).chain());
+            let car = (Battered::default(), Transform::default());
+            app.world_mut().spawn(car).with_children(|car| {
+                for i in 0..4 {
+                    car.spawn((WheelOf(i), Transform::default(), Visibility::default()))
+                        .with_child(Transform::default());
+                }
+            });
+            assert_eq!(hidden(&mut app), 0);
+            type All<'w> = (ResMut<'w, Tape>, ResMut<'w, Drive>, ResMut<'w, Others>);
+            let crash = |(mut tape, mut drive, mut others): All, road: Res<TheRoad>| {
+                for _ in 0..(5.5 / STEP) as usize {
+                    tape.step(&mut drive, &mut others.0, &road);
+                }
+            };
+            app.world_mut().run_system_once(crash).unwrap();
+            assert_eq!(hidden(&mut app), 1);
+            let back = move |(mut tape, mut drive, mut others): All, road: Res<TheRoad>| {
+                if again {
+                    tape.rewind(&mut drive, &mut others.0);
+                    assert!(tape.rewound);
+                } else {
+                    drive.back_to(300.0, &road);
+                    tape.forget();
+                }
+            };
+            app.world_mut().run_system_once(back).unwrap();
+            assert_eq!(hidden(&mut app), 0, "watched again: {again}");
         }
     }
 }
