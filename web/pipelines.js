@@ -68,13 +68,18 @@ const need = later => {
 // It sends each change to the graphics card only once. Left out for lack of its shader, that change would
 // be lost for good. It's small, and asked for behind the loading page, so the game waits for it.
 const NEVER_LEFT_OUT = new Set(['sparse buffer update pipeline']);
+// These take the whole picture and hand it on. Left out, they'd hand on an empty one, and all would be
+// black until they're compiled. So the road doesn't show without them, and one that's asked for only
+// while you drive is waited for.
+const HANDS_ON = new Set(['light_shafts_composite_pipeline']);
 
 for (const kind of ['Render', 'Compute']) {
   const make = GPUDevice.prototype[`create${kind}PipelineAsync`];
   const atOnce = GPUDevice.prototype[`create${kind}Pipeline`];
   GPUDevice.prototype[`create${kind}Pipeline`] = function (what) {
     card = this.queue;
-    if (NEVER_LEFT_OUT.has(what.label)) return atOnce.call(this, what);
+    const handsOn = HANDS_ON.has(what.label);
+    if (NEVER_LEFT_OUT.has(what.label) || (handsOn && !loading)) return atOnce.call(this, what);
     const later = new Later();
     if (/mesh_pipeline/.test(what.label)) {
       later.mirrored = what.multisample?.count !== 4;
@@ -92,6 +97,7 @@ for (const kind of ['Render', 'Compute']) {
       queue.add(later);
       fill();
     }
+    if (handsOn) need(later);
     return later;
   };
 }
