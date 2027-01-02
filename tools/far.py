@@ -7,8 +7,16 @@ from PIL import Image
 SIDES=16
 # pixels high: as many as it has on the screen where it takes over, or a few more
 ROWS=dict(young=160,pine=448,pine2=448,fir=448,fir2=384,oak=256,leafy=256,shrub=128,scrub=128)
+# how much one strand shades the next: a birch's hang so close that from afar they're one green sheet
+STRANDS=dict(birch=.55,birch2=.55)
+def combed(rgb,zb,a,much,wide,ss):
+    """Darker where leaves lie behind those right beside them, lighter where they hang before them. On average nothing changes."""
+    blur=lambda x:cv2.GaussianBlur(x,(0,0),2.2*ss)
+    n=np.maximum(blur(a),1e-3);z=np.where(a>0,zb,0);off=(z-blur(z)/n)/wide
+    t=np.tanh(off/max(np.abs(off[a>0]).mean(),1e-6)*.8)
+    return np.clip(rgb*(1+much*(t-t[a>0].mean()))[...,None],0,1)
 def card(a,cut=.42): return a>cut
-def side(leaf,wood,atlas,yaw,wide,tall,w,h,ss=3):
+def side(leaf,wood,atlas,yaw,wide,tall,w,h,much=0,ss=3):
     """leaf, wood: vertices (rows of ten, as in the .bin) and triangles. Metres `wide` to each side, `tall` from the ground up."""
     W,H=w*ss,h*ss;zb=np.full((H,W),-1e9,'f4');rgb=np.zeros((H,W,3),'f4');more=np.zeros((H,W,2),'f4')
     right=np.array([np.cos(yaw),0,-np.sin(yaw)]);to=np.array([np.sin(yaw),0,np.cos(yaw)]);ah,aw=atlas.shape[:2]
@@ -33,16 +41,17 @@ def side(leaf,wood,atlas,yaw,wide,tall,w,h,ss=3):
     al=cv2.resize(a,(w,h),interpolation=cv2.INTER_AREA);n=np.maximum(al,1e-4)
     # A leaf or the sky, as in the middle of the pixel. Half a leaf everywhere would be drawn as one solid pad.
     leaf_=.25*al+.75*a[ss//2::ss,ss//2::ss]
+    if much: rgb=combed(rgb,zb,a,much,wide,ss).astype('f4')
     # averages are of light
     col=np.sqrt(sm(rgb**2)/n[...,None]);deep=np.clip(sm(np.where(a>0,zb,0)/wide)/n*.5+.5,0,1);mo=sm(more)/n[...,None]
     return np.dstack([col,leaf_]),np.dstack([deep,mo,al])
-def sheet(leaf,wood,atlas,wide,tall,bleed,rows):
+def sheet(leaf,wood,atlas,wide,tall,bleed,rows,much=0):
     """The colours with their alpha, and what else the shader wants to know at half the size; then half the width of a picture in metres."""
     w=max(int(round(rows*2*wide/tall/16)),6)*16;edge=4;A=[];B=[]
     # an edge of its own, so that sides don't run into each other when small
     wide*=w/(w-2*edge)
     for j in range(SIDES):
-        c,d=side(leaf,wood,atlas,j*2*np.pi/SIDES,wide,tall,w,rows)
+        c,d=side(leaf,wood,atlas,j*2*np.pi/SIDES,wide,tall,w,rows,much)
         A.append(bleed(c));B.append(cv2.resize(bleed(d)[...,:3],(w//2,rows//2),interpolation=cv2.INTER_AREA))
     lay=lambda t:np.vstack([np.hstack(t[i:i+4]) for i in range(0,SIDES,4)])
     return lay(A),lay(B),wide
@@ -56,7 +65,7 @@ def make(name,out,bleed):
         I=np.frombuffer(b,'<u2',m,at).copy();at+=m*2;parts.append((V,I))
     P=np.concatenate([p[0] for p in parts]);wide=np.hypot(P[:,0],P[:,2]).max()*1.01;tall=P[:,1].max()*1.01
     atlas=np.asarray(Image.open(f'{out}/{name}.webp').convert('RGBA')).astype('f4')/255
-    A,B,wide=sheet(*parts,atlas,wide,tall,bleed,ROWS[name])
+    A,B,wide=sheet(*parts,atlas,wide,tall,bleed,ROWS[name],STRANDS.get(name,0))
     u1=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1'))
     u1(A).save(f'{out}/{name}-far.webp',quality=55,alpha_quality=60,method=6,exact=True)
     u1(B).save(f'{out}/{name}-deep.webp',quality=80,method=6)
