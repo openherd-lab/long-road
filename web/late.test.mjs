@@ -19,6 +19,8 @@ const texture = label => ({ label, width: 8, height: 8, mipLevelCount: 2 });
 let give;
 all.add('a', 5, new Promise(done => { give = done; }));
 all.add('b', 5, Promise.resolve(null));
+assert.equal(new TextDecoder().decode(all.given('a')), 'picture:a');
+assert.equal(all.given('c'), webp);
 // Only as it's being made.
 assert.deepEqual([...all.size('a', 5)], [512, 512]);
 assert.deepEqual([all.size('a', 1).length, all.size('c', 5).length], [0, 0]);

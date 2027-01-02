@@ -53,7 +53,7 @@ export async function fetchGame(progress) {
   window.longDetourAsset = name => {
     if (!there.has(name)) throw new Error(`game/assets/${name} isn't beside the game`);
     // Only its name, by which `unpack` in game/src/look/photo.rs asks for the picture.
-    return pictures.has(name) ? new TextEncoder().encode(`picture:${name}`) : there.get(name);
+    return pictures.has(name) ? new TextEncoder().encode(`picture:${name}`) : forCard.given(name);
   };
   window.longDetourPicture = name => {
     const picture = pictures.get(name);
