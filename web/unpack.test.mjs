@@ -73,8 +73,8 @@ test('which smaller copies a picture needs is in its name', () => {
   for (const name of ['plants/birch.webp', 'car/howl.webp', 'ground/asphalt_worn.webp', 'plants/young-far.webp', 'verge/lupin.webp']) assert.equal(copies(name), 1, name);
   for (const name of ['ground/rock_n.webp', 'plants/birch-n.webp', 'car/howl_orm.webp', 'plants/fir2-deep.webp']) assert.equal(copies(name), 2, name);
   for (const name of ['sky.webp', 'grey_sky.webp']) assert.equal(copies(name), 0, name);
-  for (const name of ['car/howl.webp', 'ground/rock.webp', 'plants/birch-bark.webp', 'scans/rock_09.webp']) assert.equal(copies(name, true), 5, name);
-  for (const name of ['plants/birch.webp', 'plants/fir-far.webp', 'verge/lupin.webp', 'scans/fern_02.webp']) assert.equal(copies(name, true), 1, name);
+  for (const name of ['car/howl.webp', 'ground/rock.webp', 'plants/birch-bark.webp', 'plants/fir-far.webp', 'scans/rock_09.webp']) assert.equal(copies(name, true), 5, name);
+  for (const name of ['plants/birch.webp', 'plants/scrub.webp', 'verge/lupin.webp', 'scans/fern_02.webp']) assert.equal(copies(name, true), 1, name);
   assert.equal(copies('ground/rock_n.webp', true), 2);
 });
 
