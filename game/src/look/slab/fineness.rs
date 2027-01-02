@@ -4,11 +4,13 @@ use crate::look::ground::TILE;
 use bevy::platform::collections::HashMap;
 use road::Road;
 
+/// How far the middle of each tile is from the nearest road, and from the race track.
+pub type Sides = HashMap<(i32, i32), (f32, f32)>;
+
 /// Into how many parts a tile is cut along each side: more near a road.
 pub struct Fineness<'a> {
     pub road: &'a Road,
-    /// How far the middle of each tile is from the nearest road, and from the race track.
-    pub sides: HashMap<(i32, i32), (f32, f32)>,
+    pub sides: &'a mut Sides,
 }
 
 /// So near, metres, a tile is as fine as it gets.

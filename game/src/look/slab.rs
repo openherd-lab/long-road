@@ -5,7 +5,11 @@ mod known;
 mod sheet;
 pub mod side;
 
-use self::{fineness::Fineness, known::Known, sheet::Sheet};
+use self::{
+    fineness::{Fineness, Sides},
+    known::{Known, on_drive},
+    sheet::Sheet,
+};
 use super::{
     FOR_PAINT, NOT_MIRRORED,
     ground::{SLAB, Skins, TILE, WIDE, reaches, water},
@@ -32,16 +36,19 @@ const NEAR: f32 = 500.0;
 const UNDER: f32 = 14.0;
 
 /// The grid is worked out in this many columns, and drawn in `COLUMNS / JOINED` meshes.
-const COLUMNS: usize = 16;
-const JOINED: usize = 4;
+const COLUMNS: usize = 32;
+const JOINED: usize = 8;
 
 /// A slab on its way: first the strip, then column after column of the grid.
 pub struct Work {
     pub index: i32,
     pub entities: Vec<Entity>,
     next: usize,
+    /// Pieces of the side road that are still to be laid.
+    strips: Vec<side::Strip>,
     grid: Sheet,
     known: Known,
+    sides: Sides,
 }
 
 /// What a slab is built from, and where it goes.
@@ -128,32 +135,43 @@ impl Work {
         Self {
             index,
             next: 0,
+            strips: vec![],
             grid: default(),
             known: default(),
+            sides: default(),
             entities: vec![],
         }
     }
 
     pub fn is_done(&self) -> bool {
-        self.next == COLUMNS + 1
+        self.next == COLUMNS + 1 && self.strips.is_empty()
     }
 
     pub fn step(&mut self, site: &mut Site) {
-        let step = self.next;
-        self.next += 1;
         let road = site.road;
         let (z0, z1) = (-self.index as f32 * SLAB, -(self.index + 1) as f32 * SLAB);
+        // One thing at a time, or a frame would come late: the trees, the roads, and then the land.
         for z in [z0 + 30.0, z1, z1 - 130.0] {
-            site.lie.plant(road, road.index_of(z));
+            if site.lie.plant(road, road.index_of(z)) {
+                return;
+            }
         }
+        if let Some(strip) = self.strips.last_mut() {
+            if strip.step(road, site.lie)
+                && let Some((sheet, at)) = self.strips.pop().map(side::Strip::whole)
+            {
+                self.entities.extend(site.spawn_road(sheet, (at.x, at.z)));
+            }
+            return;
+        }
+        let step = self.next;
+        self.next += 1;
         let middle = (z0 + z1) * 0.5;
         let water = road.placed(road.index_of(middle)).water();
         if step == 0 {
             let strip = strip(road, site.lie, water, (z0, z1));
             self.entities.extend(site.spawn_road(strip, (0.0, z0)));
-            for (strip, at) in side::strips(road, site.lie, (z0, z1)) {
-                self.entities.extend(site.spawn_road(strip, (at.x, at.z)));
-            }
+            self.strips = side::strips(road, (z0, z1));
             return;
         }
         self.grid_column(step, site, water, (z0, z1));
@@ -180,18 +198,13 @@ impl Work {
     ) {
         let column = (step - 1) as i32;
         let tiles = (WIDE / TILE) as i32;
-        let wide = tiles * 2 / COLUMNS as i32;
-        let end = if step == COLUMNS {
-            tiles
-        } else {
-            -tiles + (column + 1) * wide
-        };
+        let begins = |column: i32| -tiles + column * tiles * 2 / COLUMNS as i32;
         let mut fineness = Fineness {
             road: site.road,
-            sides: default(),
+            sides: &mut self.sides,
         };
         for j in (z1 / TILE).round() as i32..(z0 / TILE).round() as i32 {
-            for i in -tiles + column * wide..end {
+            for i in begins(column)..begins(column + 1) {
                 let tile = Tile {
                     road: site.road,
                     corner: Vec2::new(i as f32 * TILE, j as f32 * TILE),
@@ -208,14 +221,6 @@ impl Work {
             }
         }
     }
-}
-
-/// A drive's gravel is the shader's work: it's finer than the strip's points.
-fn on_drive(road: &Road, p: Vec3) -> bool {
-    let beside = road
-        .placed(road.index_of(p.z))
-        .beside_drive([p.xz()].into_iter());
-    beside.is_some_and(|all| all[0].x.abs() < 2.0)
 }
 
 /// The strip: the stretch of road whose middle lies in this slab.
