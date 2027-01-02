@@ -38,3 +38,11 @@ test('nothing is said of a card the page let go itself', async () => {
   await soon();
   assert.equal(told, 0);
 });
+
+test('a card that is refused is told too, and the game still hears of it', async () => {
+  let told = 0;
+  class Adapter { async requestDevice() { throw new Error('no longer there'); } }
+  whenLost(() => { told += 1; }, Adapter);
+  await assert.rejects(new Adapter().requestDevice(), /no longer there/);
+  assert.equal(told, 1);
+});
