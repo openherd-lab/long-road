@@ -1,6 +1,7 @@
 // The evening's light, for everything we draw ourselves: sun, sky light, haze.
 // 1.0 is about the brightness of the sky overhead times two; `exposed` turns it into the picture's units.
 import bevy_pbr::render::{mesh_view_bindings::{view, lights}, shadows::fetch_directional_shadow};
+import long_detour::look::sums::{power3, squared};
 
 const SUN: vec3<f32> = vec3<f32>(-0.56651, 0.15643, -0.80907);
 const PI: f32 = 3.14159265;
@@ -69,7 +70,7 @@ fn lamps(p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
         let square = max(dot(to, to), 0.05);
         let L = to / sqrt(square);
         let cone = clamp(dot(-lamp.ahead, L) * lamp.scale + lamp.offset, 0.0, 1.0);
-        let far = clamp(1.0 - pow(square * lamp.reach, 2.0), 0.0, 1.0);
+        let far = clamp(1.0 - squared(square * lamp.reach), 0.0, 1.0);
         sum += lamp.colour * (cone * cone * far * far / square * max(dot(n, L), 0.0));
     }
     return sum / PI;
@@ -168,7 +169,7 @@ fn haze(p: vec3<f32>) -> vec4<f32> {
     let grey = 0.45 + 0.85 * max(1.0 - 70.0 / max(d, 1.0), 0.0);
     let clear = exp(-d * 0.00098 * low * mix(1.0 + 3.2 * cloud() * cloud(), grey, dull()));
     // Blue is lost first.
-    let loss = pow(vec3<f32>(clear), vec3<f32>(0.87, 1.0, 1.22));
+    let loss = power3(vec3<f32>(clear), vec3<f32>(0.87, 1.0, 1.22));
     // Rain is greyer than the clouds it falls from.
     let rain = mix(vec3<f32>(1.0), vec3<f32>(1.12, 1.0, 0.86), dull());
     return vec4<f32>(horizon(v / max(d, 0.01)) * rain * 0.86 * (1.0 - loss), clear);

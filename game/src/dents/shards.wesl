@@ -3,6 +3,7 @@
 // position and normal: its own random numbers, 0 to 1. uv: which corner, and one number more.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
 import long_detour::look::light::{PI, exposed, sky_light, sun_light, lamps, hazed};
+import long_detour::look::sums::power;
 
 struct Thrown {
     /// Where the lamp was; when it broke, in seconds.
@@ -74,7 +75,7 @@ fn drop(a: vec3<f32>, b: vec3<f32>, corner: vec2<f32>, age: f32) -> Bit {
     let own = vec2<f32>(cos(corner.x * 2.0944), sin(corner.x * 2.0944));
     let world = at + (long * own.x * (1.0 + 0.16 * length(falls)) + wide * own.y) * size;
     // White against the light, and it glitters.
-    let glint = pow(max(dot(-to, vec3<f32>(-0.56651, 0.15643, -0.80907)), 0.0), 6.0);
+    let glint = power(max(dot(-to, vec3<f32>(-0.56651, 0.15643, -0.80907)), 0.0), 6.0);
     let light = sky_light(vec3<f32>(0.0, 1.0, 0.0)) * 0.75 + sun_light() / PI * (0.35 + 1.6 * glint) + lamps(world, to);
     return Bit(position_world_to_clip(world), exposed(hazed(light, world)), own + 10.0);
 }
@@ -123,7 +124,7 @@ fn vertex(packed: Vertex) -> Bit {
     // Glass is dark until it catches a light.
     let to = normalize(view.world_position - world);
     let n = select(-normal, normal, dot(normal, to) > 0.0);
-    let glint = pow(max(dot(n, normalize(to + vec3<f32>(-0.56651, 0.15643, -0.80907))), 0.0), 24.0);
+    let glint = power(max(dot(n, normalize(to + vec3<f32>(-0.56651, 0.15643, -0.80907))), 0.0), 24.0);
     let light = sky_light(n) * 0.55 + sun_light() * glint * 1.5 + lamps(world, n) * 0.8;
     let colour = select(vec3<f32>(0.85, 0.92, 0.95), vec3<f32>(0.75, 0.06, 0.04), thrown.going.w > 0.5);
     out.light = exposed(hazed(light * colour, world));

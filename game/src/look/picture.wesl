@@ -98,8 +98,9 @@ fn facing(uv: vec2<f32>, p: vec3<f32>, px: vec2<f32>) -> vec3<f32> {
     let l = p - spot(uv - x);
     let b = spot(uv + y) - p;
     let t = p - spot(uv - y);
-    let across = select(l, r, abs(r.z) < abs(l.z));
-    let down = select(t, b, abs(b.z) < abs(t.z));
+    // At the picture's edge there's no neighbour: that one is the place itself, and a length of 0 has no way.
+    let across = select(l, r, (abs(r.z) < abs(l.z) || uv.x < px.x) && uv.x + px.x < 1.0);
+    let down = select(t, b, (abs(b.z) < abs(t.z) || uv.y < px.y) && uv.y + px.y < 1.0);
     return normalize(cross(down, across));
 }
 

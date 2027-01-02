@@ -4,6 +4,7 @@ import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, g
 import long_detour::look::light::{SUN, sun_light, shadows_end, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, cloud, weather, lamps};
 
 import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler, mirror, ASPHALT, WORN, GRASS, GRAVEL, ROCK, LITTER, Skin, noise, slope, rings, skin, blend, raised};
+import long_detour::look::sums::{halfway, power, squared};
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, clouds};
 
 /// Cells of the rings to each 31 cm, how steep they are and how fast they fade. In rain they're 20 to 60 cm across.
@@ -157,7 +158,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             tracks = max(tracks, trodden * mix(0.24, 0.9, turning));
         }
         @if(TRACK) {
-            land.c = mown(land.c, p, medium, dist, max(length(px), length(py)));
+            land.c = mown(land.c, land.h, p, medium, dist, max(length(px), length(py)));
             let bed = gravel_bed(edge, small, medium);
             if (bed > 0.0) {
                 var pebbles = skin(GRAVEL, p, px, py, 0.5);
@@ -193,13 +194,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     @if(!TRACK) if (paved > 0.0) {
         let lane = abs(side - 1.85);
-        let track = exp(-pow((lane - 0.76) / 0.30, 2.0));
+        let track = exp(-squared((lane - 0.76) / 0.30));
         let new_ = skin(ASPHALT, road_uv, rx, ry, 0.52);
         let old = skin(WORN, road_uv + vec2<f32>(0.4, 0.0), rx, ry, 0.36);
         let age = noise(vec2<f32>(lat * 0.35 + 5.0, s * 0.045)) * 0.65 + noise(vec2<f32>(lat * 1.1, s * 0.21)) * 0.35;
         var a = blend(new_, old, smoothstep(0.40, 0.62, age));
         a.c *= (0.80 + 0.45 * noise(vec2<f32>(lat * 0.8, s * 0.09 + 40.0))) * mix(1.0, 0.84, track);
-        a.c *= 1.0 - 0.16 * exp(-pow(lane / 0.38, 2.0));
+        a.c *= 1.0 - 0.16 * exp(-squared(lane / 0.38));
         a.r = mix(a.r, a.r * 0.80, track);
 
         // Mended squares, newer and darker.
@@ -258,7 +259,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let tarred = clamp(k.r - 1.0, 0.0, 1.0);
     k.r = min(k.r, 1.0);
     if (soaked > 0.0) {
-        let track = exp(-pow((abs(side - 1.85) - 0.76) / 0.34, 2.0));
+        let track = exp(-squared((abs(side - 1.85) - 0.76) / 0.34));
         // How deep water stands, in parts of the stones' height. The highest stick out of it.
         @if(TRACK) let hollows = standing(edge, s);
         @if(!TRACK) let hollows = noise(vec2<f32>(lat * 0.8, s * 0.16) + 60.0) * 0.6 + noise(vec2<f32>(lat * 1.9, s * 0.55) + 80.0) * 0.3 + noise(vec2<f32>(lat * 6.0, s * 3.0) + 20.0) * 0.1;
@@ -310,26 +311,26 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let shade = 1.0 - 0.45 * max(in.color.b, 0.0) * (1.0 - paved);
 
     // Grass stands up: low sun lights its blades from the side, and shines through them.
-    let through = pow(max(dot(-V, SUN), 0.0), 3.0);
+    let through = power(max(dot(-V, SUN), 0.0), 3.0);
     let blades = mix(nl, 0.40 + 0.85 * through, 0.62);
     let lit = mix(nl, blades, grassy);
     // Asphalt and its paint send a lamp's light back to where it came from, more than earth does.
     var c = k.c * (sun_light() * sun * lit / PI + sky_light(n) * hollow * shade + lamps(in.world_position.xyz, n) * (1.0 + 1.4 * paved));
 
     // Shine: strongest looking along the road into the sun.
-    let H = normalize(V + SUN);
+    let H = halfway(V, SUN);
     let nh = max(dot(n, H), 0.0);
     let alpha = max(k.r * k.r, 0.03);
     let a2 = alpha * alpha;
     let q = nh * nh * (a2 - 1.0) + 1.0;
     let D = a2 / (PI * q * q);
     let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2) + 0.02);
-    let F = F0 + (1.0 - F0) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+    let F = F0 + (1.0 - F0) * power(1.0 - max(dot(V, H), 0.0), 5.0);
     let hard = 1.0 - grassy * 0.85;
     c += sun_light() * sun * nl * min(D * vis * F, 6.0) * hard;
     let R = reflect(-V, n);
     let gloss = (1.0 - k.r) * (1.0 - k.r);
-    let Fe = F0 + (max(1.0 - k.r, F0) - F0) * pow(1.0 - nv, 5.0);
+    let Fe = F0 + (max(1.0 - k.r, F0) - F0) * power(1.0 - nv, 5.0);
     // Water mirrors more than stone, most of all far ahead.
     let film = soaked * max(paved, pool);
     var shown = vec3<f32>(0.0);
@@ -340,12 +341,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // behind the car, too, and not only towards the sun.
         @if(TRACK) let least = mix(0.02, FILM.y * 1.12, sheet + 0.75 * pool);
         @if(!TRACK) let least = mix(0.02, FILM.y, sheet);
-        @if(TRACK) let flatly = pow(1.0 - max(dot(flat_, V), 0.0), 7.0);
-        @if(!TRACK) let flatly = pow(1.0 - max(dot(flat_, V), 0.0), 5.0);
+        @if(TRACK) let flatly = power(1.0 - max(dot(flat_, V), 0.0), 7.0);
+        @if(!TRACK) let flatly = power(1.0 - max(dot(flat_, V), 0.0), 5.0);
         // Seen all but edge on, even a rough film shines: far ahead the asphalt is pale with sky, and up
         // to thirty metres or so it's dark.
-        @if(TRACK) let smooth_ = pow(1.0 - k.r, mix(3.6, 1.7, smoothstep(0.040, 0.010, nv)));
-        @if(!TRACK) let smooth_ = pow(1.0 - k.r, 3.0);
+        @if(TRACK) let smooth_ = power(1.0 - k.r, mix(3.6, 1.7, smoothstep(0.040, 0.010, nv)));
+        @if(!TRACK) let smooth_ = power(1.0 - k.r, 3.0);
         let strong = film * smooth_ * (least + (1.0 - least) * flatly) * (1.0 - 0.65 * tarred * (1.0 - pool));
         var stands = vec4<f32>(0.0);
         if (weather.mirror.y >= 2.0) {
@@ -375,7 +376,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let small = slope(p * 55.0, 0.4) * 0.30;
             let waves = ripple * 0.8 + small * max(sheet, 0.35 * pool);
             let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
-            c += horizon(turned) * strong * skin * 3.0 * pow(max(dot(turned, up_ahead), 0.0), 40.0);
+            c += horizon(turned) * strong * skin * 3.0 * power(max(dot(turned, up_ahead), 0.0), 40.0);
         }
         @if(TRACK) let above = clouds(reflect(-V, flat_), k.r) * mix(vec3<f32>(0.64, 0.61, 0.56) * (1.0 - 0.3 * pool), vec3<f32>(1.55, 1.52, 1.46), shining);
         @if(!TRACK) let above = horizon(reflect(-V, flat_));

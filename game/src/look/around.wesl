@@ -1,5 +1,7 @@
 // What's round a car, for what mirrors it: paint, chrome and glass.
 
+import long_detour::look::sums::power;
+
 /// 0 to 1, by chance.
 fn dice(p: vec3<f32>) -> f32 {
     var q = fract(p * 0.1031);
@@ -37,5 +39,5 @@ fn skyline(at: vec3<f32>, r: vec3<f32>, sharp: f32) -> f32 {
 /// `most` is how much of it counts at most.
 fn smoother(rough: f32, turns: vec2<f32>, most: f32) -> f32 {
     let spread = min(0.5 * dot(turns, turns), most);
-    return pow(rough * rough * rough * rough + spread, 0.25);
+    return power(rough * rough * rough * rough + spread, 0.25);
 }
