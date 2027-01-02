@@ -55,7 +55,7 @@ if leaves=='grown':
 foot=Q[Q[:,1]<Q[:,1].min()+.3].mean(0)*[1,0,1]+[0,Q[:,1].min(),0];P=(P-foot).astype('f4');Q=(Q-foot).astype('f4');H=P[:,1].max();print(name,'tall',H,'uv',T.min(0),T.max(0))
 if tone is None: I=fewer(P,N.astype('f4'),T,I,many,True);J=fewer(Q,QN.astype('f4'),QT,J,more,False)
 if name.startswith('birch'):
-    I=twigs.company(P,I);V,VN,VI,joints=twigs.grow(P[I.reshape(-1,6)[:,[0,1,2,5]]].reshape(-1,3),Q);P,N,T,I=twigs.hung(P,N,T,I,joints);print('twigs',len(VI)//18,'leaves',len(I)//6)
+    I=twigs.company(P,I);V,VN,VI,joints=twigs.grow(P[I.reshape(-1,6)[:,[0,1,2,5]]].reshape(-1,3),Q);P,N,T,I=twigs.hung(P,N,T,I,joints,name);print('twigs',len(VI)//18,'leaves',len(I)//6)
     J=np.concatenate([J,VI+len(Q)]).astype('u4');tone=np.vstack([tone,np.tile(tone[Q[:,1].argmax()]*.22,(len(V),1))]);QT=np.vstack([QT,np.zeros((len(V),2),'f4')]);Q=np.vstack([Q,V]).astype('f4');QN=np.vstack([QN,VN]).astype('f4')
 if name in('fir','fir2'):
     # the game makes them nearly twice as tall, and a trunk would grow as thick as an oak's
