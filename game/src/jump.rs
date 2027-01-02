@@ -4,6 +4,7 @@
 use crate::{
     camera::Rig,
     drive::{Drive, DriveSet},
+    look::Mirror,
     replay::Tape,
     track::Waiting,
     traffic::Others,
@@ -31,7 +32,7 @@ fn jump(
     road: Res<TheRoad>,
     (mut drive, mut others, mut tape): (ResMut<Drive>, ResMut<Others>, ResMut<Tape>),
     (mut walk, mut boat, mut rig): (ResMut<Walk>, ResMut<Boat>, ResMut<Rig>),
-    mut photos: Option<ResMut<Waiting>>,
+    (mut photos, mut mirror): (Option<ResMut<Waiting>>, ResMut<Mirror>),
 ) {
     let loading = photos.as_ref().is_some_and(|photos| photos.hurries);
     let Some((way, along)) = understood(asked(loading)) else {
@@ -42,6 +43,7 @@ fn jump(
         photos.hurries = true;
     }
     drive.jump_to(way, along, &road);
+    mirror.comes_at_once();
     walk.back_in();
     boat.aboard = false;
     *rig = Rig::default();

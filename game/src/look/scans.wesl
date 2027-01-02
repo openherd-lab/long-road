@@ -2,6 +2,7 @@
 // own, sun past the woods.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
 import long_detour::look::{light::{SUN, PI, exposed, sunshine, sun_light, sky_light, horizon, hazed, lamps, wet, weather}, crown::{wind, gives_way}};
+import long_detour::look::sums::{halfway, power};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -123,17 +124,17 @@ fn fragment(in: Out, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
     // Close to the ground there's less sky.
     let open = 0.45 + 0.55 * smoothstep(-0.02, 0.35, in.tag.w);
     var front_ = max(nl, 0.0);
-    if (leaf) { front_ = max(nl * 0.7 + 0.3, 0.0) + form.x * (0.3 + 1.6 * pow(max(dot(-V, SUN), 0.0), 4.0)); }
+    if (leaf) { front_ = max(nl * 0.7 + 0.3, 0.0) + form.x * (0.3 + 1.6 * power(max(dot(-V, SUN), 0.0), 4.0)); }
     var light = base * (sun_light() * sun * front_ / PI + sky_light(n) * open + lamps(in.world.xyz, select(n, V, leaf)));
 
-    let H = normalize(V + SUN);
-    let a2 = pow(max(r, 0.12), 4.0);
+    let H = halfway(V, SUN);
+    let a2 = power(max(r, 0.12), 4.0);
     let nh = max(dot(n, H), 0.0);
     let q = nh * nh * (a2 - 1.0) + 1.0;
-    let F = 0.04 + 0.96 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+    let F = 0.04 + 0.96 * power(1.0 - max(dot(V, H), 0.0), 5.0);
     light += sun_light() * sun * max(nl, 0.0) * min(a2 / (PI * q * q) * F * 0.25 / max(nv, 0.25), 3.0);
     let R = reflect(-V, n);
     let smooth_ = 1.0 - r;
-    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (0.04 + (max(smooth_, 0.04) - 0.04) * pow(1.0 - nv, 5.0)) * (0.3 + smooth_) * open * select(1.0, 0.35, leaf);
+    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (0.04 + (max(smooth_, 0.04) - 0.04) * power(1.0 - nv, 5.0)) * (0.3 + smooth_) * open * select(1.0, 0.35, leaf);
     return vec4<f32>(exposed(hazed(max(light, vec3<f32>(0.0)), in.world.xyz)), alpha);
 }

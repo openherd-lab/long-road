@@ -1,6 +1,7 @@
 // Grass, blade by blade: see blades/tile.rs for what a mesh holds.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
 import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{wind, lit}};
+import long_detour::look::sums::{halfway, power};
 
 /// Height, how much grows, sun past hills and woods, how dry: soil.rs.
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> soil: array<vec4<f32>>;
@@ -39,7 +40,7 @@ fn dice(at: vec2<f32>) -> vec3<f32> {
 }
 
 /// Which share of the blades is still there that far off. `LEVELS` in blades/tile.rs goes by it.
-fn standing(away: f32) -> f32 { return pow(4.0 / max(away, 4.0), 1.2); }
+fn standing(away: f32) -> f32 { return power(4.0 / max(away, 4.0), 1.2); }
 
 /// How far the car presses the grass down here, 0 to 1. Behind it, it takes a while to rise.
 fn pressed(p: vec3<f32>) -> f32 {
@@ -57,7 +58,7 @@ fn draught(p: vec3<f32>) -> vec2<f32> {
     let arm = p - weather.car.xyz;
     if (dot(arm, arm) > 500.0) { return vec2<f32>(0.0); }
     let fast = clamp((weather.car.w - 0.8) / 3.2, 0.0, 1.0);
-    let ahead = normalize(weather.ahead.xz);
+    let ahead = normalize(weather.ahead.xz + vec2<f32>(0.0, 0.0001));
     let right = vec2<f32>(-ahead.y, ahead.x);
     let along = dot(arm.xz, ahead);
     let aside = dot(arm.xz, right);
@@ -162,7 +163,7 @@ fn vertex(packed: Vertex) -> Blade {
     let across = normalize(mix(flat, facing_us, 0.55));
     // Those that stay make up for those that went, and none gets thinner than a pixel.
     let pixel = 2.0 * away / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
-    let wide = max(half_width(up, stalk, v.uv_b.x) * select(1.0, 1.7, cut) * clamp(tall * 3.3, 0.35, 1.0) * pow(share, -0.6), pixel * select(0.42, 0.26, stalk && up < 0.77));
+    let wide = max(half_width(up, stalk, v.uv_b.x) * select(1.0, 1.7, cut) * clamp(tall * 3.3, 0.35, 1.0) * power(share, -0.6), pixel * select(0.42, 0.26, stalk && up < 0.77));
     let world = vec4<f32>(p + across * v.uv.x * wide, 1.0);
 
     // A blade is a shallow gutter; further off what counts is the meadow as a whole.
@@ -174,7 +175,7 @@ fn vertex(packed: Vertex) -> Blade {
     let open = mix(0.10, 1.0, smoothstep(0.0, 1.0, level));
     let passes = select(0.48, 0.62, stalk && up > 0.7);
     let light = lit(p, n, V, open, passes, 0.0);
-    let gleam = pow(max(dot(n, normalize(SUN + V)), 0.0), 24.0) * (0.25 + 0.5 * weather.wet);
+    let gleam = power(max(dot(n, halfway(V, SUN)), 0.0), 24.0) * (0.25 + 0.5 * weather.wet);
     var finds = mix(0.05, 1.0, smoothstep(0.15, 1.0, level));
     var tint = coloured(ground.w, tuft, v.uv_b.x, up, stalk);
     if (cut) { tint = lawn(ground.w, v.uv_b.x, up); }
