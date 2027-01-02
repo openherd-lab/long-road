@@ -157,7 +157,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             tracks = max(tracks, trodden * mix(0.24, 0.9, turning));
         }
         @if(TRACK) {
-            land.c = mown(land.c, p, medium, dist, max(length(px), length(py)));
+            land.c = mown(land.c, land.h, p, medium, dist, max(length(px), length(py)));
             let bed = gravel_bed(edge, small, medium);
             if (bed > 0.0) {
                 var pebbles = skin(GRAVEL, p, px, py, 0.5);
