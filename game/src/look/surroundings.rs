@@ -1,11 +1,17 @@
 //! What stands round your car, for its paint, chrome and glass to mirror: a cube of small pictures
 //! with the car in the middle. One camera draws one side of it in every second frame (in every one in the
-//! ultra setting), so none is older than a sixth of a second, and it costs a fraction of a picture. There's no sixth, below: what the
-//! sills mirror is the road beside the car. Only what stands there is in it. Where a side is empty,
+//! ultra setting), which costs a fraction of a picture. By then the car is metres further on, and
+//! `sides.rs` sees to it that nobody notices. The cube doesn't turn with the car, or its older sides would be
+//! turned wrong. There's no sixth, below: what the sills mirror is the road beside the car. Only what stands there is in it. Where a side is empty,
 //! the paint mirrors the sky's photograph, which is sharper: see `surroundings.wesl`.
 //!
 //! Racing games have done it like this for long, one side after the other.
 
+mod sides;
+
+pub use self::sides::LAYERS;
+
+use self::sides::Sides;
 use super::bend::Bends;
 use crate::{camera::MainCamera, car_body::Body, drive::Drive, quality::Quality};
 use bevy::{
@@ -108,7 +114,7 @@ pub fn cube(device: &RenderDevice) -> Texture {
         size: Extent3d {
             width: SIDE,
             height: SIDE,
-            depth_or_array_layers: 6,
+            depth_or_array_layers: LAYERS as u32,
         },
         mip_level_count: 1,
         sample_count: 1,
@@ -120,7 +126,7 @@ pub fn cube(device: &RenderDevice) -> Texture {
 }
 
 fn spawn(mut commands: Commands, bends: Res<Bends>, mut views: ResMut<ManualTextureViews>) {
-    for side in 0..6 {
+    for side in 0..LAYERS as u32 {
         let view = bends.cube().create_view(&TextureViewDescriptor {
             dimension: Some(TextureViewDimension::D2),
             base_array_layer: side,
@@ -180,7 +186,7 @@ fn look_round(
     (bends, queue): (Res<Bends>, Res<RenderQueue>),
     main: Single<Main, (With<MainCamera>, Without<Round>)>,
     round: Single<Ours, With<Round>>,
-    (mut turn, mut told, mut rest): (Local<usize>, Local<Option<Vec2>>, Local<u32>),
+    (mut sides, mut told, mut rest): (Local<Sides>, Local<bool>, Local<u32>),
     mut rests: ResMut<Rests>,
 ) {
     let (seen, msaa, fog, sky) = main.into_inner();
@@ -188,33 +194,34 @@ fn look_round(
         round.into_inner();
     let every = quality.has().round;
     let on = every > 0 && seen.is_active && !super::leaves_out("noround");
-    let (at, rot) = drive.car.model();
-    let ahead = (rot * Vec3::NEG_Z).with_y(0.0).normalize_or(Vec3::NEG_Z);
-    // Every side has to have been drawn once.
-    let ready = on && *turn >= SIDES.len();
-    let heading = if ready {
-        Vec2::new(ahead.x, ahead.z)
-    } else {
-        Vec2::ZERO
-    };
-    if *told != Some(heading) {
-        *told = Some(heading);
-        bends.head(&queue, heading);
-    }
+    // Where it's drawn, which goes on evenly from frame to frame.
+    let pose = drive.pose();
+    let (at, ahead) = (pose.translation + Vec3::Y * HIGH, pose.forward());
+    let ahead = Vec2::new(ahead.x, ahead.z).normalize_or(Vec2::NEG_Y);
+    sides.go_on(at);
     // The first five at once, and then one every so many frames.
-    let draws = on && (!ready || *rest + 1 >= every);
+    let draws = on && (!sides.are_there() || *rest + 1 >= every);
+    // Every side has to have been drawn once.
+    let ready = on && sides.are_there();
+    let drawn = draws.then(|| sides.next(at));
+    if !on {
+        sides.forget();
+    }
+    if ready {
+        bends.round(&queue, ahead, &sides.told(at, every));
+    } else if *told {
+        bends.round(&queue, Vec2::ZERO, &[Vec4::ZERO; LAYERS]);
+    }
+    *told = ready;
     camera.set_if_neq_active(on);
     rests.set_if_neq(Rests(on && !draws));
-    if !draws {
+    let Some((side, layer)) = drawn else {
         *rest += 1;
-        *turn = if on { *turn } else { 0 };
         return;
-    }
+    };
     *rest = 0;
-    let side = SIDES[*turn % SIDES.len()];
-    *turn += 1;
-    *target = RenderTarget::TextureView(ManualTextureViewHandle(VIEWS + side as u32));
-    *place = towards(side, at + Vec3::Y * HIGH, ahead);
+    *target = RenderTarget::TextureView(ManualTextureViewHandle(VIEWS + layer as u32));
+    *place = towards(side, at);
     *place_now = GlobalTransform::from(*place);
     *lens = Projection::Perspective(PerspectiveProjection {
         fov: std::f32::consts::FRAC_PI_2,
@@ -229,12 +236,12 @@ fn look_round(
     lit.clone_from(sky);
 }
 
-/// How the camera stands that draws this side, when the car looks `ahead`.
-fn towards(side: usize, at: Vec3, ahead: Vec3) -> Transform {
+/// How the camera stands that draws this side. The cube's own axes are the world's, but for z: that's
+/// turned round, as a cube is looked at from outside.
+fn towards(side: usize, at: Vec3) -> Transform {
     let face = &CUBE_MAP_FACES[side];
-    let turn = Quat::from_mat3(&Mat3::from_cols(-ahead.cross(Vec3::NEG_Y), Vec3::Y, -ahead));
     let turned = Transform::IDENTITY.looking_to(face.target, face.up);
-    Transform::from_translation(at).with_rotation(turn * turned.rotation)
+    Transform::from_translation(at).with_rotation(turned.rotation)
 }
 
 trait Switch {
@@ -308,7 +315,6 @@ mod tests {
 
     #[test]
     fn paint_finds_a_thing_on_the_side_it_was_drawn_on() {
-        let ahead = Vec3::new(0.6, 0.0, -0.8);
         for way in [
             Vec3::new(0.9, 0.2, -0.3),
             Vec3::new(-0.9, 0.3, 0.4),
@@ -316,11 +322,10 @@ mod tests {
             Vec3::new(0.1, -0.2, -0.9),
             Vec3::new(0.3, 0.2, 0.9),
         ] {
-            // As `seen` in surroundings.wesl does it.
-            let right = Vec3::new(-ahead.z, 0.0, ahead.x);
-            let (side, at) = looked_up(Vec3::new(way.dot(right), way.y, way.dot(ahead)));
+            // As `in_cube` in surroundings.wesl does it.
+            let (side, at) = looked_up(Vec3::new(way.x, way.y, -way.z));
             assert!(SIDES.contains(&side), "{side}");
-            let seen = towards(side, Vec3::ZERO, ahead)
+            let seen = towards(side, Vec3::ZERO)
                 .to_matrix()
                 .inverse()
                 .transform_vector3(way);

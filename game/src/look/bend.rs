@@ -3,6 +3,7 @@
 //! from the start, so nothing has to be compiled in the moment of a crash. A car nobody has hit
 //! skips it, and one that isn't bending just now sends nothing.
 
+use super::surroundings::LAYERS;
 use crate::dents::MOST_FALLEN;
 use bevy::{
     asset::embedded_asset,
@@ -32,9 +33,9 @@ const CARS: usize = 1 + ::traffic::COUNT;
 const SLOTS: usize = CARS + MOST_FALLEN;
 
 const VEC4: usize = 16;
-/// What comes before the points: the two corners of the grid, what the windows need to know, and how
-/// dirty your car is.
-const HEAD: usize = 4;
+/// What comes before the points: the two corners of the grid, what the windows need to know, how dirty
+/// your car is, and from where what it mirrors was drawn.
+const HEAD: usize = 4 + LAYERS;
 const BINDING: u32 = 100;
 
 /// What cars are painted and made of.
@@ -79,12 +80,12 @@ fn prepare(mut commands: Commands, device: Res<RenderDevice>, queue: Res<RenderQ
     queue.write_buffer(
         &buffer,
         0,
-        &bytes(&[
-            Wreck::LOW.extend(front),
-            Wreck::HIGH.extend(rear),
-            Vec4::ZERO,
-            Vec4::ZERO,
-        ]),
+        &bytes(&[Wreck::LOW.extend(front), Wreck::HIGH.extend(rear)]),
+    );
+    queue.write_buffer(
+        &buffer,
+        (2 * VEC4) as u64,
+        &bytes(&[Vec4::ZERO; 2 + LAYERS]),
     );
     commands.insert_resource(Bends {
         buffer,
@@ -126,10 +127,13 @@ impl Bends {
         queue.write_buffer(&self.buffer, (3 * VEC4) as u64, dirt.as_flattened());
     }
 
-    /// Tells your car which way it looks, for what it mirrors: see surroundings.rs.
-    pub fn head(&self, queue: &RenderQueue, ahead: Vec2) {
-        let ahead = ahead.to_array().map(f32::to_le_bytes);
-        queue.write_buffer(&self.buffer, (3 * VEC4 + 8) as u64, ahead.as_flattened());
+    /// Tells your car which way it looks, for what it mirrors, and how far it has come since each side of
+    /// that was drawn: see surroundings.rs. All zero: there's none.
+    pub fn round(&self, queue: &RenderQueue, ahead: Vec2, sides: &[Vec4; LAYERS]) {
+        let mut all = bytes(&[Vec4::new(0.0, 0.0, ahead.x, ahead.y)]);
+        all.drain(..8);
+        all.extend(bytes(sides));
+        queue.write_buffer(&self.buffer, (3 * VEC4 + 8) as u64, &all);
     }
 
     pub fn cube(&self) -> &Texture {
@@ -222,14 +226,14 @@ impl AsBindGroup for Bends {
     ) -> Result<(), AsBindGroupError> {
         let whole = UnpreparedBindingResource::Buffer(self.buffer.clone());
         let round = self.round.create_view(&TextureViewDescriptor {
-            dimension: Some(TextureViewDimension::Cube),
+            dimension: Some(TextureViewDimension::CubeArray),
             ..default()
         });
         output.binding_resources.extend([
             (BINDING, whole),
             (
                 BINDING + 1,
-                UnpreparedBindingResource::TextureView(TextureViewDimension::Cube, round),
+                UnpreparedBindingResource::TextureView(TextureViewDimension::CubeArray, round),
             ),
             (
                 BINDING + 2,
@@ -256,7 +260,7 @@ impl AsBindGroup for Bends {
         };
         let round = BindingType::Texture {
             sample_type: TextureSampleType::Float { filterable: true },
-            view_dimension: TextureViewDimension::Cube,
+            view_dimension: TextureViewDimension::CubeArray,
             multisampled: false,
         };
         vec![

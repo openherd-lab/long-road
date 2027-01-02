@@ -3,8 +3,10 @@
 import bevy_pbr::render::mesh_functions;
 
 /// How far a point has moved, and how much the metal round it is squeezed or torn, 0 to 1.
-/// `glass` is what the windows need to know: see glass.rs. `dirt`: dust and mud on your car.
-struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, dirt: vec4<f32>, moved: array<vec4<f32>> }
+/// `glass` is what the windows need to know: see glass.rs. `dirt`: dust and mud on your car, and
+/// which way it looks. `sides`: how far it has come since each side of what it mirrors was drawn, and how
+/// much of that is seen: see surroundings/sides.rs.
+struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, dirt: vec4<f32>, sides: array<vec4<f32>, 12>, moved: array<vec4<f32>> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage, read> bent: Bent;
 
 const GRID: vec3<u32> = vec3<u32>(5u, 3u, 9u);
