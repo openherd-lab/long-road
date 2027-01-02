@@ -1,0 +1,6 @@
+build noairy9
+v300 at=300&quality=low
+v1200 at=1200&quality=low
+night at=300&light=night&quality=low
+track place=track&car=racer&at=3000&quality=low
+normal at=300&quality=normal
