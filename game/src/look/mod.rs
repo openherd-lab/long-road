@@ -29,7 +29,7 @@ mod weather;
 pub use bend::{Bends, CarMaterial, Part, tag as bent_tag, without};
 pub use glass::{Cracks, GlassMaterial};
 pub use ground::{Skins, WIDE};
-pub use mirror::NOT_MIRRORED;
+pub use mirror::{Mirror, NOT_MIRRORED};
 pub use sky::{ONLY_SHADOWS, sun_direction};
 pub use surroundings::FOR_PAINT;
 pub use weather::{Always, Lit, Live, Weather, WeatherSet};
@@ -41,6 +41,7 @@ pub struct LookPlugin;
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "light.wesl");
+        load_shader_library!(app, "sums.wesl");
         for (word, grey) in [("halfgrey", 0.5), ("grey", 1.0)] {
             if leaves_out(word) {
                 app.insert_resource(Always::grey(grey));
@@ -138,4 +139,43 @@ pub fn leaves_out(word: &str) -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn leaves_out(word: &str) -> bool {
     std::env::var("LONG_DETOUR_TRY").is_ok_and(|words| words.split(',').any(|w| w == word))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    /// Every line of our shaders that takes `pow` itself.
+    fn bare_powers(folder: &Path, found: &mut Vec<String>) {
+        for entry in fs::read_dir(folder).expect("a folder") {
+            let path = entry.expect("a file").path();
+            if path.is_dir() {
+                bare_powers(&path, found);
+            } else if path.extension().is_some_and(|end| end == "wesl")
+                && !path.ends_with("look/sums.wesl")
+            {
+                let text = fs::read_to_string(&path).expect("a text");
+                let bare = |line: &str| {
+                    let code = line.split("//").next().unwrap_or("");
+                    code.split(|c: char| !c.is_alphanumeric() && c != '_')
+                        .any(|word| word == "pow")
+                };
+                let lines = text.lines().enumerate().filter(|(_, line)| bare(line));
+                found.extend(lines.map(|(i, _)| format!("{}:{}", path.display(), i + 1)));
+            }
+        }
+    }
+
+    #[test]
+    fn no_shader_takes_a_power_that_is_no_number_on_some_cards() {
+        let mut found = Vec::new();
+        bare_powers(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut found,
+        );
+        assert!(
+            found.is_empty(),
+            "`power` or `squared` from look/sums.wesl instead of `pow`: {found:#?}"
+        );
+    }
 }

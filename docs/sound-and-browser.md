@@ -12,7 +12,7 @@ Wind and tyres are kept dark and below the engine. Before that they were as loud
 
 ## Which browsers
 
-The browser version draws with WebGPU only. Chrome and Edge have it on Windows, Mac and most Android phones, Safari from version 26, Firefox on Windows and on Macs with an Apple chip; on Linux, Chrome has it for newer graphics cards. Any other browser gets a page that says so (`web/index.html`).
+The browser version draws with WebGPU only. Chrome and Edge have it on Windows, Mac and most Android phones, Safari from version 26, Firefox on Windows and on Macs with an Apple chip; on Linux, Chrome has it for newer graphics cards. Any other browser gets a page that says so (`web/index.html`). If the graphics card is lost while you drive, because its driver was updated or its process crashed, the page says that too and offers to load again (`web/lost.js`, by tidy-pepper-76).
 
 ## Building it
 
@@ -20,4 +20,4 @@ The browser version draws with WebGPU only. Chrome and Edge have it on Windows, 
 
 ## Where it goes online
 
-Once `main` has passed its checks, GitHub publishes the very build they tested at <https://long-detour.github.io/game/>. `web/site.sh` lays it out: all the page loads is in a folder named after what's in it, so files of two builds never mix, and a merge that leaves the game as it was makes nobody load it again.
+Once `main` has passed its checks, GitHub publishes the very build they tested at <https://long-detour.github.io/game/>. `web/site.sh` lays it out: all the page loads is in a folder named after what's in it, so files of two builds never mix, and a merge that leaves the game as it was makes nobody load it again. The build before stays there for one more release, as a browser may keep the old page for ten minutes.
