@@ -56,6 +56,8 @@ export function late(file, here) {
   }
   return {
     add(name, kind, picture) { coming.set(name, { kind, picture }); },
+    /** What the game gets for its file: only the name, if it's coming. Else it would unpack the file itself. */
+    given: name => (coming.has(name) ? new TextEncoder().encode(`picture:${name}`) : file(name)),
     /** Its size, if it's coming as the game wants it. Else none, and the game makes it itself. */
     size: (name, kind) => Uint32Array.from(coming.get(name)?.kind === kind ? size(file(name)) : []),
     /** The game's own last layer for the texture with this label. */
