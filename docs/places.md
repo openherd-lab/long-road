@@ -92,6 +92,7 @@ A tree within 50 metres is a model with about 900 leaf cards and a trunk. Furthe
 - **One dissolves into the other** between 38 and 49 metres: first the picture comes, then the model goes. Its shadow on the ground comes and goes the same way.
 - **The picture knows its depth.** Between two of its sides it's turned by that, and one side blends into the next.
 - **Light doesn't jump.** Up close the shadow map says where sun gets through a crown. From 18 metres on, what's worked out beforehand for the picture takes over bit by bit.
+- **Who stands still sees each tree once** (by mighty-raven-66, found by tidy-puffin-45). A tree became its picture over twelve metres, and whoever stopped in the middle of them saw both: a fir, and the dotted outline of another around it. Now it takes as many metres as the camera covers in half a second (`look/plants/pace.rs`), so the change ends by itself when one stops.
 
 **A model gets simpler in two steps** (by mighty-raven-66), in the normal setting at 24 and 36 metres: first half its sprays, each larger, then a quarter, and of the wood only what goes up by more than a fifth of the tree's height. Its shadow is simpler by a step from the start. `?try=twigs` leaves out the second step, to compare.
 

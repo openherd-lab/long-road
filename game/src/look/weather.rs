@@ -1,6 +1,11 @@
 //! What the light is like, and how our shaders learn of it.
 
-use super::{mirror::Mirror, plants::Branches, skies::Skies, sky::UNIT};
+use super::{
+    mirror::Mirror,
+    plants::{Branches, Pace},
+    skies::Skies,
+    sky::UNIT,
+};
 use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken, world::TheRoad};
 use bevy::{
     ecs::system::SystemParamItem,
@@ -204,8 +209,8 @@ fn send(
         Single<&GlobalTransform, With<MainCamera>>,
     ),
     (drive, lake, road): (Res<Drive>, Res<Stirred>, Res<TheRoad>),
-    (tree, mirror, branches): (Res<Shaken>, Res<Mirror>, Res<Branches>),
-    mut without: Local<Option<[bool; 2]>>,
+    (tree, mirror, branches, time): (Res<Shaken>, Res<Mirror>, Res<Branches>, Res<Time>),
+    (mut pace, mut without): (Local<Pace>, Local<Option<[bool; 2]>>),
 ) {
     let [no_cloud, dry] =
         *without.get_or_insert_with(|| ["nocloud", "nowet"].map(super::leaves_out));
@@ -242,6 +247,7 @@ fn send(
     }
     numbers[CAR + 24] = dull;
     numbers[CAR + 25] = road.sky_turned();
+    numbers[CAR + 26] = pace.over(eye.translation(), time.delta_secs());
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
     queue.write_buffer(&live.0, 0, &bytes);
 }
