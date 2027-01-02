@@ -12,6 +12,8 @@ pub const APART: f32 = 6.8;
 const CLEAR: f32 = 26.0;
 const BEHIND: f32 = 11.5;
 const FURTHEST: f32 = 15.0;
+/// So many metres of it are its first rows.
+const FIRST: f32 = 16.0;
 /// How deep the wood is where it stands beside the track; and past what nobody sees any more of it.
 const DEEP: f32 = 45.0;
 const HIDDEN: f32 = 120.0;
@@ -162,9 +164,11 @@ pub fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(Tree, f32
 /// One of the wood's tall trees, `out` metres from where it begins.
 fn grown_up(p: Vec2, out: f32, by: impl Fn(u32) -> f32) -> (Tree, f32) {
     // One kind, as a planted wood has it: a dark wall. Birches of two shapes, and a few firs, in patches.
-    let firs = patches(p + 400.0, 90.0);
+    // A fir has more boughs to draw than a birch, so in the first rows there are fewer: their tips show above
+    // the birches from behind, too.
+    let firs = (patches(p + 400.0, 90.0) - 0.5) * if out < FIRST { 0.35 } else { 1.5 };
     let species = match by(6) {
-        x if x < (firs - 0.5) * 1.3 => {
+        x if x < firs => {
             if by(7) < 0.7 {
                 Tree::BareFir
             } else {
