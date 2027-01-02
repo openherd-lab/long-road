@@ -10,6 +10,9 @@ from fine import BOUGHS,own
 SCALE=.40  # of the twig, beside how large it is on the picture
 APART,SMALLER=.060,.034  # from one twig to the next along the bough, and along a twig, 0 to 1 of the picture
 LIGHTER=1.16
+def young(u):
+    """This year's needles are pale and a little yellow, those further in old and dark: `u` from the bough, 0, to a twig's end, 1. Without it a bough is one even cloth from ten metres on."""
+    return np.interp(u,(0,.35,.75,1),(.48,.72,1.08,1.24))*(1+max(u-.6,0)/.4*np.array([.05,-.02,-.06]))
 def combs(a,size=1024,seed=11):
     R=np.random.default_rng(seed);W=size*2;n=a.shape[0];y,x=np.mgrid[0:n,0:n]/n;p=a.copy();p[...,:3]*=p[...,3:]
     (rx,ry),(tx,ty)=BOUGHS['twig'];lone=p*own('twig',x,y)[...,None];lone=Image.fromarray((lone*255+.5).astype('u1'),'RGBA')
@@ -23,11 +26,11 @@ def combs(a,size=1024,seed=11):
         t=t[y0-Y+r:y1-Y+r,x0-X+r:x1-X+r].copy();v,u=np.mgrid[y0:y1,x0:x1]/W
         along=(u-at[0])*np.cos(turn+straight)+(v-at[1])*np.sin(turn+straight);t*=(own(keep,u,v)&(u>.002)&(u<.998)&(v<.998)&(along>-.004))[...,None];t[...,:3]*=tone
         o=out[y0:y1,x0:x1];o[:]=t+o*(1-t[...,3:])
-    def comb(at,turn,long,tone,keep):
-        """A twig as long as it has to be, its needles always of one size."""
+    def comb(at,turn,long,tone,keep,of=(0,1)):
+        """A twig as long as it has to be, its needles always of one size. `of`: where it begins and ends on the way out."""
         d=np.array([np.cos(turn),np.sin(turn)]);step=natural*.72;far=max(long-natural,0)
-        for q in np.arange(0,far,step): piece(at+d*q,turn,1,tone,keep)
-        piece(at+d*far,turn,min(long/natural,1),tone,keep)
+        for q in np.arange(0,far,step): piece(at+d*q,turn,1,tone*young(np.interp(q/long,(0,1),of)),keep)
+        piece(at+d*far,turn,min(long/natural,1),tone*young(of[1]),keep)
     for name,(root,tip) in BOUGHS.items():
         if name=='twig': continue
         root,tip=np.array(root),np.array(tip);long=np.hypot(*(tip-root));way=(tip-root)/long;side=np.array([-way[1],way[0]]);ahead=np.arctan2(way[1],way[0])
@@ -41,9 +44,9 @@ def combs(a,size=1024,seed=11):
                     shade=tone*R.uniform(.86,1.12);start=root+way*t;d=ahead+turn*f;along=np.array([np.cos(d),np.sin(d)])
                     # the small ones on it go the bough's own way or straight on, never back, so they meet nothing
                     for q in np.arange(.22*L,L*.86,SMALLER):
-                        for g in(1,-1): comb(start+along*(q+R.uniform(-.004,.004)),d+np.radians(R.uniform(34,46))*g,min((L-q)*.55,.055)*R.uniform(.75,1.1)+.012,shade*.94,name)
+                        for g in(1,-1): comb(start+along*(q+R.uniform(-.004,.004)),d+np.radians(R.uniform(34,46))*g,min((L-q)*.55,.055)*R.uniform(.75,1.1)+.012,shade*.94,name,(q/L*.8,min(q/L+.15,1)))
                     comb(start,d,L,shade,name)
-            comb(root+way*long*.80,ahead,long*.20,tone,name)
+            comb(root+way*long*.80,ahead,long*.20,tone,name,(.5,1))
         v,u=np.mgrid[0:W,0:W]/W;t=(u-root[0])*way[0]+(v-root[1])*way[1];s=abs((u-root[0])*side[0]+(v-root[1])*side[1])
         w_=np.clip((.0042*(1-.75*t/long)-s)*W+.5,0,1)*((t>=0)&(t<long*.88));bark=np.array([.17,.125,.075,1],'f4');out=out*(1-w_[...,None])+bark*w_[...,None]
     whole=np.asarray(Image.fromarray((p*255+.5).astype('u1'),'RGBA').resize((W,W),Image.LANCZOS),'f4')/255;v,u=np.mgrid[0:W,0:W]/W;lone=(u<.155)&(v<.45);out[lone]=whole[lone]
