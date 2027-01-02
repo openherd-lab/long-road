@@ -11,6 +11,7 @@ mod mow;
 mod near;
 mod sprays;
 mod steps;
+mod thinning;
 
 pub use mow::meadow;
 pub use road::noise::unit;
@@ -171,9 +172,10 @@ impl Material for Far {
 
 /// One scanned plant.
 struct Species {
-    mesh: Handle<Mesh>,
-    shadow: Handle<Mesh>,
-    distant: Handle<Mesh>,
+    /// Near by, from further off, and from far off.
+    seen: [Handle<Mesh>; 3],
+    /// What casts their shadows, from the second on.
+    shades: [Handle<Mesh>; 2],
     near: Handle<Lit<Leaves>>,
     far: Handle<Lit<Far>>,
     /// Half its width or height, whichever is more.
@@ -181,13 +183,6 @@ struct Species {
     /// Times this it's the size `Prop::scale` means by 1.
     size: f32,
     reach: f32,
-}
-
-impl Species {
-    /// Its mesh near by, 0, from further off, or from far off, 2.
-    fn seen(&self, level: usize) -> Handle<Mesh> {
-        [&self.mesh, &self.shadow, &self.distant][level].clone()
-    }
 }
 
 const PINE: usize = 0;
@@ -304,11 +299,10 @@ fn load(
             |(i, ((name, webp, bin, far, deep, relief), size, reach, through))| {
                 let of = Sprays::shared(&mut sprays, name, webp, relief, &mut images);
                 let Model {
-                    mesh,
-                    shadow,
-                    distant,
+                    seen,
+                    shades,
                     shape,
-                } = plant_mesh(bin, i < BUSH);
+                } = plant_mesh(bin, i < BUSH, near::simplest(i));
                 let (image, far_pixels) = photo::atlas(far, photo::Tiles::plain(4, 4));
                 let kind = if i < BUSH { 0.0 } else { 0.25 };
                 let form = Form {
@@ -317,9 +311,8 @@ fn load(
                     far: Vec4::new(shape.wide, reach, far_pixels.x, far_pixels.y),
                 };
                 Species {
-                    mesh: meshes.add(mesh),
-                    shadow: meshes.add(shadow),
-                    distant: meshes.add(distant),
+                    seen: seen.map(|mesh| meshes.add(mesh)),
+                    shades: shades.map(|mesh| meshes.add(mesh)),
                     near: leaves.add(live.lit(Leaves {
                         photo: of.photo,
                         outline: of.outline,

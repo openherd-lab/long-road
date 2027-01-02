@@ -1,5 +1,7 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
+// Trees and bushes are otherwise (plants/thinning.rs): a leaf's colour is the way to the middle of its spray, and
+// uv_b.y what becomes of it further off. Wood has its thickness in uv.y.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
 import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, leafy, samples, Leaf, wind, rustle, gives_way, pressed, leant, tinted, soaked, through_crown, lit, facing}};
 import long_detour::look::sums::{halfway, power};
@@ -29,12 +31,30 @@ struct Lit {
     @location(6) normal: vec3<f32>,
 }
 
+/// Where a corner of a tree `away` metres off is. At 27.5 and at 40 metres a simpler mesh takes over (near.rs),
+/// with half the sprays, each larger. Just before, those that go shrink, and those that stay grow.
+fn sized(p: vec3<f32>, n: vec3<f32>, colour: vec3<f32>, uv: vec2<f32>, fates: f32, away: f32) -> vec3<f32> {
+    // Done a metre and a half before, as the meshes change a little sooner or later.
+    let far = away / clamp(weather.eye.w, 0.7, 1.33);
+    let t = clamp((vec2<f32>(far) - vec2<f32>(17.0, 29.0)) / vec2<f32>(9.0, 9.5), vec2<f32>(0.0), vec2<f32>(1.0));
+    let step_ = vec2<f32>(fates % 4.0, floor(fates / 4.0));
+    // By the square, for the crown to stay as full in between.
+    let sizes = select(select(vec2<f32>(1.0), 1.0 + 0.3 * t, step_ == vec2<f32>(1.0)), 1.0 - t * t, step_ == vec2<f32>(2.0));
+    let size = sizes.x * sizes.y;
+    return p + select(colour, -n * max(uv.y, 0.0), uv.x < -0.5) * (1.0 - size);
+}
+
 @vertex
 fn vertex(packed: Vertex) -> Lit {
     var out: Lit;
     let leaf = form.leaf;
-    let v = decompress_vertex(packed, packed.instance_index);
+    var v = decompress_vertex(packed, packed.instance_index);
     let world = mesh_functions::get_world_from_local(packed.instance_index);
+    if (leaf.w < 0.5) {
+        v.position = sized(v.position, v.normal, v.color.rgb, v.uv, v.uv_b.y, distance(weather.eye.xyz, world[3].xyz));
+        if (v.uv.x > -0.5) { v.color = vec4<f32>(1.0, 1.0, 1.0, v.color.a); }
+        v.uv_b.y = 1.0;
+    }
     var p = mesh_functions::mesh_position_local_to_world(world, vec4<f32>(v.position, 1.0));
     let grass = leaf.w > 0.5;
     let to_eye = view.world_position - p.xyz;

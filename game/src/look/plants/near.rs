@@ -12,12 +12,12 @@ use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, mesh::MeshT
 
 /// From the first on they have half their sprays, each larger, as their shadows always have. From the
 /// second on it's a quarter, and no twigs, and their shadows have no more. Both are a third further
-/// where trees have their branches further.
-const LIGHTER: [f32; 2] = [24.0, 36.0];
+/// where trees have their branches further. `sized` in plants.wesl has the same numbers.
+const LIGHTER: [f32; 2] = [27.5, 40.0];
 
 /// How much simpler this species gets at most. Each model in view is one more thing to draw, in every
 /// shadow map too. A bush soon has its far picture, and a young fir has few triangles to begin with.
-fn simplest(species: usize) -> usize {
+pub fn simplest(species: usize) -> usize {
     if species < BUSH && species != YOUNG {
         2
     } else {
@@ -61,9 +61,11 @@ pub fn come_near(
         if plant.species < ROCK && level != one.level {
             one.level = level;
             let kind = &nursery.species[plant.species];
-            commands.entity(one.entity).insert(Mesh3d(kind.seen(level)));
+            commands
+                .entity(one.entity)
+                .insert(Mesh3d(kind.seen[level].clone()));
             if let Some(shade) = one.shade {
-                let mesh = kind.seen(level.max(1));
+                let mesh = kind.shades[level.max(1) - 1].clone();
                 commands.entity(shade).insert(Mesh3d(mesh));
             }
         }
@@ -103,13 +105,13 @@ fn put(plant: &Plant, level: usize, nursery: &Nursery, commands: &mut Commands) 
     }
     let kind = &nursery.species[plant.species];
     let shade = commands.spawn((
-        Mesh3d(kind.seen(level.max(1))),
+        Mesh3d(kind.shades[level.max(1) - 1].clone()),
         MeshMaterial3d(kind.near.clone()),
         RenderLayers::layer(ONLY_SHADOWS),
     ));
     let shade = shade.id();
     let mut tree = commands.spawn((
-        Mesh3d(kind.seen(level)),
+        Mesh3d(kind.seen[level].clone()),
         MeshMaterial3d(kind.near.clone()),
         MeshTag::new(plant.tag),
         plant.at,

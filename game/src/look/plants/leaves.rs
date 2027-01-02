@@ -1,6 +1,6 @@
 //! The meshes of plants and rocks.
 
-use super::steps::Steps;
+use super::{steps::Steps, thinning};
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
@@ -8,6 +8,10 @@ use bevy::{
 };
 use road::noise::unit;
 use std::collections::BTreeSet;
+
+/// Half as many sprays, nearly as much shade: entirely as much would stick out of the crown.
+/// The same as in `sized`, plants.wesl.
+const LARGER: f32 = 1.3;
 
 /// A mesh of leaves on its way. What `normals` and `more` hold is up to the shader it's for.
 #[derive(Default, Clone)]
@@ -44,8 +48,6 @@ impl Sheet {
 
     /// Every other spray of leaves, larger, and the wood if `wooden`. A spray is what hangs together.
     fn thinned(&self, wooden: bool) -> Self {
-        // Half as many, nearly as much shade: entirely as much would stick out of the crown.
-        const LARGER: f32 = 1.3;
         let mut out = self.clone();
         out.indices.clear();
         let mut odd = false;
@@ -87,7 +89,7 @@ impl Sheet {
     }
 
     /// How many of `indices`, from the first on, are triangles that share corners with those before.
-    fn hangs_together(indices: &[u32]) -> usize {
+    pub fn hangs_together(indices: &[u32]) -> usize {
         let mut last = indices[..3].iter().copied().max().unwrap_or(0);
         let more = indices
             .as_chunks::<3>()
@@ -136,12 +138,12 @@ pub struct Shape {
 
 /// A plant's model.
 pub struct Model {
-    pub mesh: Mesh,
+    /// With all its sprays, with half of them from further off, and with a quarter and no twigs from far
+    /// off. Each has the corners of all of them: the shader sizes them by distance (thinning.rs).
+    pub seen: [Mesh; 3],
     /// What the sun sees of it: half the sprays of leaves, each larger to make up for it,
-    /// and the wood if it's a tree. A bush's twigs are lost in the shade of its leaves.
-    pub shadow: Mesh,
-    /// From far off, and its shadow there: a quarter of the sprays, and of the wood only what's tall.
-    pub distant: Mesh,
+    /// and the wood if it's a tree. A bush's twigs are lost in the shade of its leaves. And from far off.
+    pub shades: [Mesh; 2],
     pub shape: Shape,
 }
 
@@ -149,7 +151,8 @@ pub struct Model {
 const TRUNK: f32 = 0.03;
 
 /// Leaves and wood in one mesh; wood has no place in the photograph, so its uv is below 0.
-pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
+/// It gets simpler up to `steps` times.
+pub fn plant_mesh(bin: &[u8], tree: bool, steps: usize) -> Model {
     let mut r = Steps(bin);
     let [_, wide, tall, middle, crown_wide, crown_tall, _] = r.floats();
     let shape = Shape {
@@ -178,18 +181,13 @@ pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
             .extend(used.iter().map(|corner| first + corner));
     }
     let light = sheet.thinned(tree);
-    // `?try=twigs`, to compare: from far off it's no simpler than from a little way off.
-    let distant = if crate::look::leaves_out("twigs") {
-        light.clone()
-    } else {
-        // A trunk comes in several pieces, one above the other, and all of them have to stay: without the
-        // upper ones a pine's crown hangs in the air, and without the lowest a birch has no foot.
-        light.thinned(tree).with_tall_wood(tall * TRUNK)
-    };
+    // A trunk comes in several pieces, one above the other, and all of them have to stay: without the
+    // upper ones a pine's crown hangs in the air, and without the lowest a birch has no foot.
+    let distant = light.thinned(tree).with_tall_wood(tall * TRUNK);
+    let used = [&light.indices, &distant.indices].map(Clone::clone);
     Model {
-        distant: distant.mesh(),
-        shadow: light.mesh(),
-        mesh: sheet.mesh(),
+        shades: [light.mesh(), distant.mesh()],
+        seen: thinning::in_steps(sheet, used, steps),
         shape,
     }
 }
@@ -277,7 +275,7 @@ mod tests {
             ),
         ];
         for (name, bin, crown) in trees {
-            let mesh = plant_mesh(bin, true).distant;
+            let mesh = plant_mesh(bin, true, 2).seen[2].clone();
             let places = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap();
             let places = places.as_float3().unwrap();
             let Some(bevy::mesh::VertexAttributeValues::Float32x2(uvs)) =
