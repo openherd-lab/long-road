@@ -8,6 +8,14 @@ use road::Road;
 #[derive(Resource, Default)]
 pub struct TheRoad(pub Road);
 
+impl TheRoad {
+    /// How far the race track's grey sky is turned, in radians round Y: as far as the track, so that the
+    /// same clouds stand over each of its bends wherever it lies.
+    pub fn sky_turned(&self) -> f32 {
+        self.0.lap_lies().map_or(0.0, |(_, turned)| turned)
+    }
+}
+
 /// The race track by itself, in its own places, and where it lies in the world: what's laid and put up
 /// along it is worked out there, and then moved.
 #[derive(Resource)]
@@ -71,11 +79,11 @@ pub struct WorldPlugin;
 
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
-        // Until the race track is there for everybody: with the side road up to it.
-        let road = if crate::look::leaves_out("world") {
-            Road::world()
-        } else {
+        // `?try=alone`: each place by itself, as it was before, to compare.
+        let road = if crate::look::leaves_out("alone") {
             Road::default()
+        } else {
+            Road::world()
         };
         app.insert_resource(TheRoad(road))
             .add_systems(Update, next_round.pipe(come_again).after(DriveSet));

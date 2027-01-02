@@ -238,7 +238,8 @@ mod tests {
     fn the_race_track_has_a_lawn() {
         let (road, mut lie) = (Road::track(), Lie::default());
         let mut grown = 0;
-        for i in 0..400 {
+        // From the end of the pit lane to where it begins.
+        for i in 30..430 {
             let frame = road.at(i as f32 * 11.0);
             let mut at = |out: f32| {
                 let p = frame.pos + frame.right * out;

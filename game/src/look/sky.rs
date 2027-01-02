@@ -10,6 +10,7 @@ use crate::{
     drive::{Drive, DriveSet},
     early::Early,
     quality::{Has, Quality},
+    world::TheRoad,
 };
 use bevy::{
     anti_alias::fxaa::Fxaa,
@@ -126,7 +127,7 @@ fn dress_camera(
     mut commands: Commands,
     camera: Single<(Entity, &mut Camera), With<MainCamera>>,
     mut images: ResMut<Assets<Image>>,
-    (quality, drive): (Res<Quality>, Res<Drive>),
+    (quality, drive, road): (Res<Quality>, Res<Drive>, Res<TheRoad>),
 ) {
     let (camera, mut eye) = camera.into_inner();
     eye.is_active = false;
@@ -134,7 +135,7 @@ fn dress_camera(
     grading.global.exposure = 0.0;
     grading.global.post_saturation = 1.08;
 
-    let skies = skies::skies(&mut images);
+    let skies = skies::skies(&mut images, road.sky_turned());
     commands.entity(camera).insert((
         Hdr,
         // Or the picture would go to memory and back between what's solid and what's see-through.

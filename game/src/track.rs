@@ -9,6 +9,7 @@ mod balloon;
 mod behind;
 pub mod coming;
 mod ground;
+mod hides;
 mod light;
 mod models;
 mod parked;
@@ -26,11 +27,11 @@ pub use surface::Waiting;
 use crate::{
     camera::CameraSet,
     drive::Drive,
-    look::Always,
+    look::{Always, leaves_out},
     traffic::Others,
     world::{TheRoad, TheTrack},
 };
-use bevy::prelude::*;
+use bevy::{camera::visibility::VisibilitySystems, prelude::*};
 use road::{Road, Way};
 use std::sync::OnceLock;
 
@@ -54,6 +55,12 @@ impl Plugin for TrackPlugin {
             .add_plugins(surface::SurfacePlugin)
             .add_systems(PostStartup, coming::plan)
             .add_systems(Update, coming::come.after(CameraSet));
+        if !leaves_out("allhidden") {
+            app.add_systems(
+                PostUpdate,
+                hides::leave_out.after(VisibilitySystems::CheckVisibility),
+            );
+        }
     }
 }
 
@@ -66,13 +73,19 @@ fn alone(mut drive: ResMut<Drive>, mut others: ResMut<Others>) {
     }
 }
 
-/// Whether it's the race track that's played. It stays so until the page starts anew.
+/// Whether the game began on the race track. It stays so until the page starts anew.
 pub fn asked() -> bool {
     static ASKED: OnceLock<bool> = OnceLock::new();
     *ASKED.get_or_init(|| place() == "track")
 }
 
-/// The road the game begins on, where all of them are there: `?place=side` is the side road.
+/// Whether there's only the track, and no long road beside it: `?place=track&try=alone`.
+pub fn is_alone() -> bool {
+    static ALONE: OnceLock<bool> = OnceLock::new();
+    *ALONE.get_or_init(|| asked() && leaves_out("alone"))
+}
+
+/// The road the game begins on: `?place=side` is the side road.
 pub fn starts_on() -> Way {
     match place().as_str() {
         "track" => Way::Lap,

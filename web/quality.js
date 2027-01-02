@@ -23,18 +23,16 @@ let now = chosen ?? (slow ? 'low' : 'normal');
 // Your car: `?car=concept` in the address, or the one taken in the menu the last time. Their order is that of `Which` in game/src/car_body/model.rs.
 const CARS = ['ours', 'concept', 'ironvale', 'howl', 'racer'];
 const TAKEN = 'long-detour car';
-/** Whether the race track is played, and not the long road. */
+/** Whether the game begins on the race track. */
 export const onTrack = asked.get('place') === 'track';
-// Until it's so for everybody, `?try=world` has the track at the end of a side road of the long one.
-/** The long road, the side road and the race track, all in one land. */
-export const oneWorld = (asked.get('try') ?? '').split(',').includes('world');
+/** The long road, the side road and the race track, all in one land. `?try=alone` has each by itself, as before. */
+export const oneWorld = !(asked.get('try') ?? '').split(',').includes('alone');
 export const hasTrack = onTrack || oneWorld;
 /** Whether its buildings are there from the first picture on, as at the end of the side road too. */
 export const startsAtTrack = ['track', 'side'].includes(asked.get('place'));
-// Everybody starts with the pickup, and on the race track with the race car. What's taken in one place stays there.
-const [first, taken] = onTrack ? ['racer', `${TAKEN} on the track`] : ['howl', TAKEN];
-export const car = [asked.get('car'), kept(taken)].find(name => CARS.includes(name)) ?? first;
-export const keepCar = name => keep(taken, name);
+// The one you took is yours on every road. Until then it's the pickup, and the race car for who begins on the race track.
+export const car = [asked.get('car'), kept(TAKEN)].find(name => CARS.includes(name)) ?? (onTrack ? 'racer' : 'howl');
+export const keepCar = name => keep(TAKEN, name);
 window.longDetourCar = () => CARS.indexOf(car);
 
 // The game asks in every frame, so a change shows at once.

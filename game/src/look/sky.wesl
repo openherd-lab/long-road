@@ -1,5 +1,5 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
-import long_detour::look::light::{dull, through, SUN, exposed, horizon, noise, hash, night, cloud, left, lightning, windows};
+import long_detour::look::light::{dull, dull_turned, through, SUN, exposed, horizon, noise, hash, night, cloud, left, lightning, windows};
 import long_detour::look::sums::{power, power3};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
@@ -120,7 +120,8 @@ const HELD: vec2<f32> = vec2<f32>(0.42, 3.2);
 fn overcast(d: vec3<f32>) -> vec3<f32> {
     let elev = asin(clamp(d.y, -1.0, 1.0));
     let t = 1.0 - power(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
-    let v = textureSampleLevel(dull_photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / TURN + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb;
+    let across = fract((atan2(d.x, -d.z) + dull_turned()) / TURN + 0.5);
+    let v = textureSampleLevel(dull_photo, photo_sampler, vec2<f32>(across, clamp(t, 0.001, 0.999)), 0.0).rgb;
     return mix(HELD.x * power3(vec3<f32>(HELD.y / HELD.x), v), horizon(d), exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
 }
 
