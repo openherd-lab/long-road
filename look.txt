@@ -1,0 +1,10 @@
+build wings6
+a crash=corner&at=300&still=5&car=ironvale&cam=3.4,1.3,-1.6,105,-16&try=beside
+b crash=corner&at=300&still=4&car=ironvale&cam=3.4,1.3,-1.6,105,-16&try=beside
+c crash=corner&at=300&still=4.5&car=ironvale&cam=3.4,1.3,-1.6,105,-16&try=beside
+d crash=corner&at=300&still=3.5&car=howl&cam=3.4,1.3,-1.6,105,-16&try=beside
+e crash=corner&at=300&still=5&car=howl&cam=3.4,1.3,-1.6,105,-16&try=beside
+f crash=car&at=300&still=6&car=ours&cam=3.4,1.3,-1.6,105,-16&try=beside
+g crash=car&at=300&still=6&car=ironvale&cam=-2.6,1.2,-3.4,-140,-12&try=beside
+h crash=corner&at=300&still=5&car=ironvale&quality=low&cam=3.4,1.3,-1.6,105,-16&try=beside
+i crash=corner&at=300&still=4&car=ours&cam=3.4,1.3,-1.6,105,-16&try=beside
