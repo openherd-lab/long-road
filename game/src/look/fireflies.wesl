@@ -2,6 +2,7 @@
 // corner of its square. normal: numbers of its own, 0 to 1.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_functions, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
 import long_detour::look::light::{exposed, haze, weather};
+import long_detour::look::sums::squared;
 
 struct Fly {
     @builtin(position) position: vec4<f32>,
@@ -31,7 +32,7 @@ fn vertex(packed: Vertex) -> Fly {
     let up = normalize(cross(to, right));
     // Never smaller than about a pixel: then dimmer instead.
     let size = max(0.075, dist * 0.0016);
-    let dim = pow(0.075 / size, 2.0) * 0.6 + 0.4 * (0.075 / size);
+    let dim = squared(0.075 / size) * 0.6 + 0.4 * (0.075 / size);
     // One right before the camera would fill the picture.
     let clear = smoothstep(1.5, 4.0, dist);
     let corner = v.uv * 2.0 - 1.0;
@@ -44,6 +45,6 @@ fn vertex(packed: Vertex) -> Fly {
 @fragment
 fn fragment(in: Fly) -> @location(0) vec4<f32> {
     let r = length(in.corner);
-    let core = smoothstep(0.34, 0.12, r) + 0.22 * pow(max(1.0 - r, 0.0), 2.0);
+    let core = smoothstep(0.34, 0.12, r) + 0.22 * squared(max(1.0 - r, 0.0));
     return vec4<f32>(in.glow * core, 0.0);
 }

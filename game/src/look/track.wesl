@@ -4,6 +4,7 @@
 import long_detour::look::skins::{WORN, Skin, skin, blend, noise};
 import long_detour::look::light::{hash, horizon, wet};
 import bevy_pbr::render::mesh_view_bindings::{light_probes, environment_map_sampler};
+import long_detour::look::sums::{power, squared};
 @if(ENVIRONMENT_MAP && MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_maps;
 @if(ENVIRONMENT_MAP && !MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_map;
 
@@ -26,7 +27,7 @@ fn clouds(d: vec3<f32>, rough: f32) -> vec3<f32> {
     // Looked down into, water shows more of the clouds' light and dark than there is: under an even sky a
     // ring has nothing to bend. Not seen flat, where it would only dazzle.
     let bright = clamp(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) / 1.3, 0.45, 2.0);
-    let more = pow(bright, 2.7 * smoothstep(0.12, 0.45, d.y));
+    let more = power(bright, 2.7 * smoothstep(0.12, 0.45, d.y));
     return c * more * grey * light_probes.intensity_for_view / 800.0;
 }
 @if(!ENVIRONMENT_MAP)
@@ -93,7 +94,7 @@ fn standing(t: Track, s: f32) -> f32 {
     let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.30 + noise(vec2<f32>(t.lat * 0.60, s * 0.15) + 40.0) * 0.44
         + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.26;
     // Most of it where the cars have pressed the road down.
-    let worn = 0.07 * exp(-pow((t.lat - 1.2 + 3.0 * (noise(vec2<f32>(7.0, s * 0.02)) - 0.5)) / 1.6, 2.0));
+    let worn = 0.07 * exp(-squared((t.lat - 1.2 + 3.0 * (noise(vec2<f32>(7.0, s * 0.02)) - 0.5)) / 1.6));
     // Apart from each other, with the road dark between them.
     return 0.5 + (wide - 0.5) * 1.5 + worn - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0) - jointed(s);
 }
@@ -163,7 +164,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     let soft = fine.x * 0.7 + 0.004;
     // Rubber where everybody drives: across to the inside of each bend.
     let ideal = clamp(t.bend * 90.0, -1.0, 1.0) * (t.half - 2.2);
-    a.c *= 1.0 - 0.22 * exp(-pow((t.lat - ideal) / 2.0, 2.0));
+    a.c *= 1.0 - 0.22 * exp(-squared((t.lat - ideal) / 2.0));
     let rubber = skidded(t.lat, s, ideal, soft);
     a.c *= 1.0 - 0.8 * rubber;
     a.n *= 1.0 - 0.6 * rubber;
@@ -179,7 +180,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
         let white = abs(fract((square.x + square.y) * 0.5) * 2.0);
         // Every car crosses it: blotches of dirt, and a little soot drawn out along the way where they drive.
         let blotch = noise(vec2<f32>(t.lat, s) * 7.0 + 70.0) * 0.6 + noise(vec2<f32>(t.lat * 23.0, s * 9.0)) * 0.4;
-        let driven = exp(-pow((abs(t.lat - ideal) - 0.8) / 0.5, 2.0)) * noise(vec2<f32>(t.lat * 11.0, s * 0.7));
+        let driven = exp(-squared((abs(t.lat - ideal) - 0.8) / 0.5)) * noise(vec2<f32>(t.lat * 11.0, s * 0.7));
         let soot = smoothstep(0.45, 0.75, blotch) * 0.6 + driven * 0.7;
         paint = mix(0.95, worn, 0.35) * (1.0 - 0.35 * rubber);
         colour = mix(vec3<f32>(0.015), vec3<f32>(1.15, 1.12, 1.05) * mix(1.0, 0.45, min(soot, 1.0)), step(0.5, white));

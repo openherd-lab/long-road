@@ -98,10 +98,18 @@ const make = () => {
 if (window.requestIdleCallback) requestIdleCallback(make, { timeout: 2000 });
 else setTimeout(make, 300);
 
+/** Whether the game can't go on. */
+let silenced = false;
+/** Silent for good, until the page is loaded anew: see lost.js. */
+window.longDetourSilence = () => {
+  silenced = true;
+  context?.suspend();
+};
+
 // A browser stays silent until the page is touched.
 function wake() {
   make();
-  if (context?.state === 'suspended' && !document.hidden && !muted) context.resume();
+  if (context?.state === 'suspended' && !document.hidden && !muted && !silenced) context.resume();
 }
 for (const type of ['keydown', 'pointerdown', 'touchend']) {
   window.addEventListener(type, wake, { capture: true, passive: true });
@@ -123,7 +131,7 @@ window.addEventListener('keydown', event => {
 
 document.addEventListener('visibilitychange', () => {
   if (!context) return;
-  if (document.hidden) context.suspend(); else if (!muted) context.resume();
+  if (document.hidden) context.suspend(); else if (!muted && !silenced) context.resume();
 });
 window.longDetourStation = () => station;
 window.longDetourSoundState = () => context?.state ?? 'none';
