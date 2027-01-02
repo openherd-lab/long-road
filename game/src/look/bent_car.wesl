@@ -352,6 +352,9 @@ fn fragment(drawn: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput
     // Hardly any light gets into the gaps between the panels.
     out.color = vec4<f32>(out.color.rgb * made.open, out.color.a);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
+    if (max(out.color.r, max(out.color.g, out.color.b)) > 2000.0) {
+        out.color = vec4<f32>(3.0, 3.0, 0.0, 1.0);
+    }
     if (odd(out.color.rgb)) {
         var c = vec3<f32>(1.0, 1.0, 1.0);
         if (odd(mirrors + glint)) { c = vec3<f32>(1.0, 0.5, 0.0); }

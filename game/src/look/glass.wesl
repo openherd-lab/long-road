@@ -267,6 +267,9 @@ fn fragment(drawn: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragm
         out.color = vec4<f32>(out.color.rgb + there.rgb * mirrors / max(out.color.a, 0.1), out.color.a);
     }
     out.color = main_pass_post_lighting_processing(pbr, out.color);
+    if (max(out.color.r, max(out.color.g, out.color.b)) > 2000.0) {
+        out.color = vec4<f32>(3.0, 3.0, 0.0, 1.0);
+    }
     if (odd(out.color.rgb)) {
         var c = vec3<f32>(0.0, 1.0, 1.0);
         if (odd(drawn.world_normal)) { c = vec3<f32>(1.0, 0.0, 1.0); }
