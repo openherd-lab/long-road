@@ -201,7 +201,7 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     // Folded over itself it has no side any more: keep the old one.
     let folded = select(facing, normalize(turned), dot(turned, turned) > 1e-14);
     // Never quite over to the other side: between two corners that look opposite ways lies one with
-    // no direction at all, and its light is no number. 
+    // no direction at all, and its light is no number.
     let n = normalize(folded + facing * 1.1 * max(0.15 - dot(folded, facing), 0.0));
     let strain = clamp(moved(car, at).w, 0.0, 1.0);
     let worn = min(strain * 1.4, 1.0);
