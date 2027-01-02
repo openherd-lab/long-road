@@ -1,7 +1,7 @@
 //! The trees round the race track. It closes on itself, so they don't come and go with the slabs of the
 //! long road: they come by plots, as the track itself does by pieces. Near ones become models as ever.
 
-use super::{BUSH, FIR, Garden, Nursery, OAK, PINE, Plant, YOUNG, grow, leaves::Sheet};
+use super::{BUSH, FIR, Garden, Nursery, OAK, OLD_PINE, PINE, Plant, YOUNG, grow, leaves::Sheet};
 use crate::{
     camera::MainCamera,
     drive::Drive,
@@ -144,7 +144,7 @@ impl Growing {
             let tint = ((0.71 + 0.19 * by(9)) * 100.0).floor();
             // A dull day: as much light for all, and less at their feet.
             // The tall ones stand deeper, for their leaves to begin near the grass: no sky under a wood.
-            let birch = (OAK..BUSH).contains(&species);
+            let birch = (OAK..OLD_PINE).contains(&species);
             let deep = if birch { DEEPER } else { 0.2 };
             let foot = Vec3::new(there.x, y - deep, there.z);
             plot.stand(

@@ -2,6 +2,9 @@
 //! middle and right, cut from its own body when the game starts, so that they have its paint and its
 //! numbers. What stays on the car ends in a jagged edge: see `snapped_at` in `look/bent.wesl`, which has
 //! the same numbers.
+//!
+//! The others' front wings are bolted on, and tear off the same way: one sees the dark behind the wheel
+//! then. See `wing_at` there.
 
 use super::{
     Battered, Part, Skin, bent_tag,
@@ -20,15 +23,47 @@ const SNAPS: f32 = 0.30;
 /// Half as wide as the middle piece.
 const HALF: f32 = 0.33;
 
-/// Which pieces of this nose are off: left, middle, right.
-pub fn snapped(wreck: &Wreck) -> [bool; 3] {
-    [-0.6, 0.0, 0.6].map(|x| wreck.folded_at(Vec3::new(x, 0.42, Wreck::LOW.z)).length() > SNAPS)
+/// A wing's bolts give once the metal round them has moved this far, metres.
+const TEARS: f32 = 0.34;
+/// How fast a wing springs away to its side, m/s.
+const CLEAR: f32 = 2.5;
+/// Where a wing begins, metres from the middle, and its front and its rear edge.
+const WING: f32 = 0.62;
+const WING_Z: [f32; 2] = [-1.66, -0.70];
+/// It ends below the windows.
+const WING_TOP: f32 = 0.82;
+
+/// How many pieces a car can lose: left, middle and right of a nose, the left wing and the right one.
+pub const PIECES: usize = 5;
+const NOSE: usize = 3;
+
+/// Which of them are off.
+pub fn snapped(wreck: &Wreck, racer: bool) -> [bool; PIECES] {
+    let moved = |x, y, z| wreck.folded_at(Vec3::new(x, y, z)).length();
+    std::array::from_fn(|which| match which {
+        0..NOSE if racer => moved((which as f32 - 1.0) * 0.6, 0.42, Wreck::LOW.z) > SNAPS,
+        NOSE.. if !racer => moved(side(which) * 0.76, 0.6, -1.25) > TEARS,
+        _ => false,
+    })
+}
+
+/// -1 for the left wing, 1 for the right one.
+fn side(which: usize) -> f32 {
+    if which == NOSE { -1.0 } else { 1.0 }
 }
 
 /// Metres from `at` to each side of piece `which`, more than 0 inside: the torn edge behind it, and the
 /// breaks to its neighbours.
 fn inside(at: Vec3, which: usize) -> [f32; 3] {
     let zigzag = |v: f32| (v.rem_euclid(1.0) - 0.5).abs() * 2.0;
+    if which >= NOSE {
+        let torn = 0.07 * zigzag(at.y * 4.3) + 0.03 * zigzag(at.y * 11.0);
+        return [
+            (at.x * side(which) - WING).min(WING_TOP - at.y),
+            at.z - WING_Z[0] - torn,
+            WING_Z[1] + torn - at.z,
+        ];
+    }
     let edge =
         -1.66 + 0.10 * zigzag(at.x * 3.1 + at.y * 1.7) + 0.05 * zigzag(at.x * 8.3 - at.y * 6.1);
     let (left, right) = (at.x + HALF, HALF - at.x);
@@ -58,19 +93,19 @@ impl Piece {
 }
 
 #[derive(Resource, Default)]
-pub struct Pieces([Piece; 3]);
+pub struct Pieces([Piece; PIECES]);
 
-/// Cuts them out. Other cars have none.
+/// Cuts them out.
 pub fn cut(
     mut pieces: ResMut<Pieces>,
     mut meshes: ResMut<Assets<Mesh>>,
     body: Query<(&Skin, &Mesh3d, &MeshMaterial3d<CarMaterial>)>,
 ) {
-    if !racer() {
-        return;
-    }
     for (which, piece) in pieces.0.iter_mut().enumerate() {
         *piece = Piece::new();
+        if racer() != (which < NOSE) {
+            continue;
+        }
         for (_, mesh, material) in &body {
             let Some(part) = meshes
                 .get(&mesh.0)
@@ -118,7 +153,12 @@ fn only(mesh: &Mesh, which: usize, piece: &mut Piece) -> Option<Mesh> {
     let (mut kept, mut new) = (Vec::<Corner>::new(), vec![u32::MAX; at.len()]);
     let mut out = Vec::new();
     for &of in indices.as_chunks::<3>().0 {
-        let shares = clipped(of.map(|i| sides[i]));
+        let corners = of.map(|i| sides[i]);
+        // Most of a car is nowhere near.
+        if (0..3).any(|side| corners.iter().all(|corner| corner[side] < 0.0)) {
+            continue;
+        }
+        let shares = clipped(corners);
         let corners: Vec<u32> = shares
             .iter()
             .map(|&share| {
@@ -181,18 +221,15 @@ pub fn snap(
     (all, pieces, tape): (AllCars, Res<Pieces>, Res<Tape>),
     mut cars: Query<(&mut Battered, &Transform)>,
 ) {
-    if pieces.0[1].looks.is_empty() {
-        return;
-    }
     for (mut hurt, pose) in cars.iter_mut().filter(|(hurt, _)| hurt.who.is_none()) {
         let (car, wreck) = all.car(None);
         let now = if wreck.version() == 0 {
-            [false; 3]
+            [false; PIECES]
         } else {
-            snapped(wreck)
+            snapped(wreck, racer())
         };
         // Once off, it stays off until the car is whole again, which starts a new `Battered`.
-        for which in 0..3 {
+        for which in 0..PIECES {
             if !now[which] || hurt.snapped[which] {
                 continue;
             }
@@ -206,7 +243,11 @@ pub fn snap(
                 (piece.high - piece.low) / 2.0,
             );
             let at = *pose * Transform::from_translation(middle);
-            let out = Vec3::new(which as f32 - 1.0, 0.7, -0.6);
+            let out = if which < NOSE {
+                Vec3::new(which as f32 - 1.0, 0.7, -0.6)
+            } else {
+                Vec3::new(side(which), 0.5, 0.0)
+            };
             let corners = [
                 Vec3::new(-half.x, 0.0, -half.z),
                 Vec3::new(half.x, 0.0, -half.z),
@@ -214,7 +255,11 @@ pub fn snap(
                 Vec3::new(half.x, 0.0, half.z),
                 Vec3::Y * half.y,
             ];
-            let loose = Loose::panel(car, at.translation, out, corners);
+            let mut loose = Loose::panel(car, at.translation, out, corners);
+            if which >= NOSE {
+                // Clear of its own car, which would roll over it.
+                loose = loose.hurled(car.rot * Vec3::X * side(which) * CLEAR);
+            }
             leaving.lay(wreck, |commands, slot| {
                 let mut whole = commands.spawn((loose, at, Visibility::default()));
                 whole.with_children(|whole| {
@@ -253,7 +298,33 @@ mod tests {
                 drive.decide(&others, &road);
                 drive.step(&mut others, &road);
             }
-            assert_eq!(snapped(&drive.wreck).contains(&true), breaks, "{kind:?}");
+            let off = snapped(&drive.wreck, true);
+            assert_eq!(off.contains(&true), breaks, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn what_hits_one_side_tears_a_wing_off() {
+        let road = TheRoad::default();
+        for (kind, off) in [
+            (Kind::Corner, 1),
+            (Kind::Tree, 0),
+            (Kind::Rail, 0),
+            (Kind::Car, 1),
+            (Kind::Bush, 0),
+        ] {
+            let (mut drive, mut others) = Drive::before_crash(kind, 300.0, &road).expect("a place");
+            for _ in 0..(5.0 / STEP) as usize {
+                drive.decide(&others, &road);
+                drive.step(&mut others, &road);
+            }
+            let moved = [-0.76, 0.76].map(|x| {
+                let wing = Vec3::new(x, 0.6, -1.25);
+                drive.wreck.folded_at(wing).length()
+            });
+            println!("{kind:?}: {moved:?}");
+            let gone = snapped(&drive.wreck, false);
+            assert_eq!(gone.iter().filter(|&&off| off).count(), off, "{kind:?}");
         }
     }
 
