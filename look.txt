@@ -1,0 +1,5 @@
+build skyline1
+t400 place=track&car=racer&at=400&quality=normal
+t850 place=track&car=racer&at=850&quality=normal
+t2200 place=track&car=racer&at=2200&quality=normal
+t3300low place=track&car=racer&at=3300&quality=low
