@@ -9,12 +9,15 @@ pub const PUFFS: usize = 160;
 /// What exhausts breathe out has its own few: each frame that shows one puff sends the card all there's
 /// room for, and a car in the rain always breathes.
 pub const BREATHS: usize = 20;
+/// As many as a broken radiator has in the air at once.
+pub const STEAMS: usize = 48;
 
-/// Draws the one or the other.
+/// Which of them it draws.
 #[derive(Component, Clone, Copy, PartialEq)]
 pub enum PuffMesh {
     Dirt,
     Breath,
+    Steam,
 }
 
 #[derive(Resource)]
@@ -23,6 +26,16 @@ pub struct Breath(pub Puffs);
 impl Default for Breath {
     fn default() -> Self {
         Self(Puffs::holding(BREATHS))
+    }
+}
+
+/// From under a folded bonnet.
+#[derive(Resource)]
+pub struct Steam(pub Puffs);
+
+impl Default for Steam {
+    fn default() -> Self {
+        Self(Puffs::holding(STEAMS))
     }
 }
 
@@ -91,18 +104,20 @@ impl Puffs {
         self.next = (self.next + 1) % self.all.len();
     }
 
-    /// Steam from something hot here, that goes this fast.
+    /// Steam from something hot here, that goes this fast. Some thirty hang over each other above a car
+    /// that stands, so each is thin: one sees what's behind them all. And it's darker than the sky
+    /// that lights it, or it would seem to glow.
     pub fn rise(&mut self, at: Vec3, vel: Vec3) {
         let jitter = Vec3::new(self.random(), self.random() * 0.3, self.random());
         self.all[self.next] = Puff {
             at: at + jitter * 0.5 - Vec3::Y * 0.2,
             going: vel * 0.5 + jitter * 0.5 + Vec3::Y * 1.1,
-            colour: Vec3::splat(0.92),
-            strength: 0.75,
+            colour: Vec3::splat(0.58),
+            strength: 0.24,
             age: 0.0,
-            life: 2.0 + self.random(),
+            life: 2.5 + self.random(),
             heavy: 0.0,
-            wide: 1.0,
+            wide: 0.9 + 0.4 * self.random(),
         };
         self.next = (self.next + 1) % self.all.len();
     }
@@ -251,10 +266,14 @@ impl Dirt {
 }
 
 /// When a crash is watched again, its smoke and steam aren't there yet.
-pub fn rewind(tape: Res<Tape>, mut puffs: ResMut<Puffs>, mut breath: ResMut<Breath>) {
+pub fn rewind(
+    tape: Res<Tape>,
+    (mut puffs, mut breath, mut steam): (ResMut<Puffs>, ResMut<Breath>, ResMut<Steam>),
+) {
     if tape.rewound {
         *puffs = Puffs::default();
         *breath = Breath::default();
+        *steam = Steam::default();
     }
 }
 
@@ -292,16 +311,17 @@ fn in_front(far: f32, radius: f32) -> f32 {
 pub fn show(
     time: Res<Time>,
     camera: Single<&Transform, With<MainCamera>>,
-    (mut dirt, mut breath): (ResMut<Puffs>, ResMut<Breath>),
+    (mut dirt, mut breath, mut steam): (ResMut<Puffs>, ResMut<Breath>, ResMut<Steam>),
     mut drawn: Query<(&PuffMesh, &Mesh3d, &mut Visibility)>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut shown: Local<[bool; 2]>,
+    mut shown: Local<[bool; 3]>,
 ) {
     let dt = time.delta_secs().min(0.1);
     for (which, mesh, mut visible) in &mut drawn {
         let (puffs, shown) = match which {
             PuffMesh::Dirt => (&mut *dirt, &mut shown[0]),
             PuffMesh::Breath => (&mut breath.0, &mut shown[1]),
+            PuffMesh::Steam => (&mut steam.0, &mut shown[2]),
         };
         let now = puffs.step(dt, &camera);
         // Nothing to see costs nothing.
@@ -332,6 +352,27 @@ mod tests {
         assert!(thrown(Surface::Asphalt, 0.0).rate > 0.0, "rubber smokes");
         assert!(thrown(Surface::Asphalt, 1.0).rate <= 0.0);
         assert!(thrown(Surface::Grass, 1.0).heavy > thrown(Surface::Grass, 0.0).heavy);
+    }
+
+    /// A car that stands and steams as hard as it can, for five seconds.
+    #[test]
+    fn one_sees_through_steam() {
+        let mut steam = Steam::default().0;
+        let camera = Transform::from_xyz(0.0, 1.0, 9.0);
+        let mut through = 1.0;
+        for step in 0..300 {
+            if step % 5 == 0 {
+                steam.rise(Vec3::Y, Vec3::ZERO);
+            }
+            let (_, colours) = steam.step(1.0 / 60.0, &camera).expect("one sees it");
+            // As if all lay over each other, each as thick as its wisps are on the whole.
+            through = colours
+                .iter()
+                .step_by(4)
+                .map(|c| 1.0 - 0.4 * c[3])
+                .product();
+        }
+        assert!((0.2..0.5).contains(&through), "{through} of what's behind");
     }
 
     #[test]

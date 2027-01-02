@@ -1,7 +1,7 @@
 //! Steam from under a bonnet that's folded into the engine: yours, and those near you. And what your
 //! exhaust breathes out in the cold and wet.
 
-use super::puffs::{Breath, Puffs};
+use super::puffs::{Breath, Puffs, Steam};
 use crate::{
     car_body::pipes,
     drive::Drive,
@@ -34,7 +34,7 @@ pub fn steam(
     drive: Res<Drive>,
     others: Res<Others>,
     time: Res<Time>,
-    mut puffs: ResMut<Puffs>,
+    mut puffs: ResMut<Steam>,
     mut due: Local<f32>,
 ) {
     let dt = time.delta_secs().min(0.1);
@@ -48,7 +48,7 @@ pub fn steam(
         *due += rate(wreck.folded_at(RADIATOR).length()) * dt;
         if *due >= 1.0 {
             *due -= 1.0;
-            puff(&mut puffs, car, wreck);
+            puff(&mut puffs.0, car, wreck);
         }
     }
 }

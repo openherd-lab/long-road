@@ -5,7 +5,7 @@ mod steam;
 mod wisp;
 
 pub use self::puffs::Puffs;
-use self::puffs::{BREATHS, Breath, PUFFS, PuffMesh, rewind, show, throw};
+use self::puffs::{BREATHS, Breath, PUFFS, PuffMesh, STEAMS, Steam, rewind, show, throw};
 use crate::{
     drive::{Drive, DriveSet},
     early::{Early, Turn},
@@ -29,6 +29,7 @@ impl Plugin for MarksPlugin {
         app.init_resource::<Marks>()
             .init_resource::<Puffs>()
             .init_resource::<Breath>()
+            .init_resource::<Steam>()
             .add_systems(Startup, spawn)
             .add_systems(
                 Update,
@@ -190,7 +191,8 @@ fn spawn(
     let wisps = square(wisp::SIZE, wisp::pixels());
     for (which, most, shape) in [
         (PuffMesh::Dirt, PUFFS, soft_ball()),
-        (PuffMesh::Breath, BREATHS, wisps),
+        (PuffMesh::Breath, BREATHS, wisps.clone()),
+        (PuffMesh::Steam, STEAMS, wisps),
     ] {
         commands.spawn((
             which,
@@ -207,7 +209,7 @@ fn spawn(
 fn rest(
     early: Early,
     marks: Res<Marks>,
-    (puffs, breath): (Res<Puffs>, Res<Breath>),
+    (puffs, breath, steam): (Res<Puffs>, Res<Breath>, Res<Steam>),
     mut drawn: Query<(&mut Visibility, Option<&PuffMesh>), Or<(With<MarkMesh>, With<PuffMesh>)>>,
 ) {
     if early.begins(Turn::Marks) {
@@ -223,6 +225,7 @@ fn rest(
             None => marks.colours.iter().any(|c| c[3] > 0.0),
             Some(PuffMesh::Dirt) => puffs.any(),
             Some(PuffMesh::Breath) => breath.0.any(),
+            Some(PuffMesh::Steam) => steam.0.any(),
         };
         if !used {
             *visible = Visibility::Hidden;

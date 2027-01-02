@@ -304,9 +304,9 @@ fn words(
         touch::offer(asks);
         // Chosen now: a laptop may have keys and a touch screen.
         said.0 = if touch::here() {
-            "Watch  that again, slowly"
+            "Watch  that again, slowly      Road  a whole car"
         } else {
-            "V  watch that again, slowly"
+            "V  watch that again, slowly      R  a whole car"
         }
         .into();
     }
