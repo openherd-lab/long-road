@@ -40,6 +40,21 @@ impl Sheet {
         all
     }
 
+    /// Normals and triangles for `rows` + 1 rows of points as in `ACROSS`.
+    pub fn join_rows(&mut self, rows: usize) {
+        let columns = super::ACROSS.len();
+        for row in 0..=rows {
+            for column in 0..columns {
+                let at = |r: usize, c: usize| self.positions[r * columns + c];
+                let side = at(row, (column + 1).min(columns - 2).max(1))
+                    - at(row, column.saturating_sub(1).max(1).min(columns - 3));
+                let along = at((row + 1).min(rows), column) - at(row.saturating_sub(1), column);
+                self.normals.push(side.cross(along).normalize_or(Vec3::Y));
+            }
+        }
+        self.join(rows, columns);
+    }
+
     /// Two triangles between any four points of `rows` + 1 rows.
     pub fn join(&mut self, rows: usize, columns: usize) {
         for row in 0..rows {

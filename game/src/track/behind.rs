@@ -10,7 +10,7 @@ use super::{
     surface::Stuff,
 };
 use bevy::math::{Vec3, vec3};
-use road::lap::yard::{FENCE, GATE, OPEN, WALL, YARD};
+use road::lap::yard::{APRON, FENCE, GATE, OPEN, WALL, YARD};
 
 /// The stand's rows, and how far from the track's middle its first one is.
 pub const ROWS: u32 = 7;
@@ -207,15 +207,20 @@ pub fn yard(number: u32) -> Shape {
         out.face([at(x0, z0), at(x0, z1), at(x1, z1), at(x1, z0)], paint);
     };
     let bay = (0.0, BAY);
+    let from_gate = YARD.0 + (number as f32 + 0.5) * BAY - GATE;
+    let past = if from_gate.abs() < APRON.0 {
+        APRON.1
+    } else {
+        0.5
+    };
     slab((0.0, 5.0), bay, 0.06, CONCRETE);
     slab(
-        (5.0, WIDE + 0.5),
+        (5.0, WIDE + past),
         bay,
         0.03,
         PAVED.map(|c| c * (0.95 + 0.1 * unit(number, 83))),
     );
     // Nobody parks in the way from the gate.
-    let from_gate = YARD.0 + (number as f32 + 0.5) * BAY - GATE;
     if from_gate.abs() > 9.0 {
         for (x0, x1) in [(14.0, 19.0), (19.0, 24.0), (38.0, 46.0)] {
             for i in 0..3 {

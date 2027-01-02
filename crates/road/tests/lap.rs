@@ -1,7 +1,7 @@
 //! The race track. `cargo test -p road --test lap -- --nocapture` prints it.
 
 use glam::Vec2;
-use road::{Road, Surface};
+use road::{Road, Surface, lap::yard::is_paved};
 
 #[test]
 fn it_closes_on_itself_without_a_corner() {
@@ -57,7 +57,10 @@ fn every_place_knows_where_on_the_lap_it_is() {
                 ground.height - p.y
             );
             let kerb = road.lap().unwrap().edges(s).kerb[0] > 0.1;
-            assert!(kerb || (ground.surface == Surface::Asphalt) == (side.abs() < 1.0));
+            // Beside the start straight the pit lane is paved too.
+            let from_start = if s > length * 0.5 { s - length } else { s };
+            let paved = side.abs() < 1.0 || is_paved(from_start, lateral);
+            assert!(kerb || (ground.surface == Surface::Asphalt) == paved);
         }
     }
 }

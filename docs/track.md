@@ -16,7 +16,7 @@ By mighty-raven-66. `?place=track` in the address, or `LONG_DETOUR_PLACE=track` 
 
 ## The side road up to it
 
-So far only with `?try=world` in the address: then the track lies in the same land as the long road, and a side road goes from one to the other (by brisk-sage-99, `crates/road/src/side.rs`). Round that road, by mighty-raven-66:
+The track lies in the same land as the long road, and a side road goes from one to the other (by brisk-sage-99, `crates/road/src/side.rs`). `?try=alone` in the address has each place by itself, as it was before, to compare. Round that road, by mighty-raven-66:
 
 - **The road itself** is drawn in strips like the long road's, in `look/slab/side.rs`. At its mouth it lies 4 cm over the long road's verge, and its edges go down into it.
 - **Two brown signs** say where it leaves: one 200 m before, and a pointer across from its mouth. Where they stand is in `crates/road/src/side/signs.rs`, which also makes them solid. `roadside/turnoff.rs` draws them.

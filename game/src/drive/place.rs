@@ -78,8 +78,9 @@ impl Drive {
             .on_near(self.way, self.along + metres, self.car.pos.z)
     }
 
-    /// Whether it's so far from the long road that the others there may wait until it's back.
-    pub(super) fn is_gone(&self, road: &TheRoad) -> bool {
+    /// Whether it's so far from the long road that the others there may wait until it's back. Nor does
+    /// what stands beside that road have to be there at once.
+    pub fn is_gone(&self, road: &TheRoad) -> bool {
         let (x, z) = (self.car.pos.x, self.car.pos.z);
         self.way != Way::Long && road.0.nearest(x, z).1.abs() > GONE
     }

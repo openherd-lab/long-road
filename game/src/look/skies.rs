@@ -81,12 +81,20 @@ fn pair(
     )
 }
 
-pub fn skies(images: &mut Assets<Image>) -> Skies {
+/// The dull one is the race track's, and lies as that does: turned by so many radians round Y.
+pub fn skies(images: &mut Assets<Image>, turned: f32) -> Skies {
     let fair = (asset!("sky_diffuse.bin"), asset!("sky_specular.bin"));
     let dull = (
         asset!("grey_sky_diffuse.bin"),
         asset!("grey_sky_specular.bin"),
     );
+    let dull = if turned == 0.0 {
+        dull
+    } else {
+        // Once in a game, so it may stay.
+        let turn = |raw, size, levels| &*cubes::turned(raw, size, levels, turned).leak();
+        (turn(dull.0, 8, 1), turn(dull.1, 64, 7))
+    };
     let first = pair(images, fair.0, fair.1);
     Skies {
         fair: first.clone(),
@@ -105,7 +113,7 @@ mod tests {
     #[test]
     fn a_new_sky_waits_until_it_is_on_the_card() {
         let mut images = Assets::<Image>::default();
-        let mut all = skies(&mut images);
+        let mut all = skies(&mut images, 0.0);
         let fair = all.fair.clone();
         for _ in 0..=Skies::WAITS {
             assert_eq!(all.by(0.5, &mut images), fair);

@@ -4,7 +4,7 @@
 
 use super::{
     Lit, Live, NOT_MIRRORED,
-    along::{Eye, STRETCH, beside, holds, mown},
+    along::{Came, Eye, STRETCH, beside, holds, mown},
     ground::Built,
     lie::Lie,
     photo,
@@ -204,6 +204,7 @@ fn grow(
     road: Res<TheRoad>,
     mut lie: ResMut<Lie>,
     mut grown: ResMut<Grown>,
+    mut came: Local<Came>,
 ) {
     let eye = camera.translation;
     let here = Eye::new(&road.0, eye);
@@ -231,7 +232,7 @@ fn grow(
             plant.level = level;
         }
     }
-    let first = grown.0.is_empty();
+    let first = came.at_once(eye, &here) && grown.0.is_empty();
     for stretch in here.around(&road.0, REACH + STRETCH) {
         if !near(stretch) || grown.0.contains_key(&stretch) {
             continue;

@@ -124,7 +124,7 @@ fn given() -> Vec<(String, String)> {
 /// `grey` and `halfgrey`: an overcast day on the long road, and half of one. `early`: the race track's
 /// photographs come one by one even if the game begins there.
 /// `world`: the race track lies beside the long road, with a side road up to it.
-/// `farmirror`: the wet road mirrors what's far off as well. `nobreath`: no steam from the exhaust.
+/// `allhidden`: what the stand hides is drawn too. `farmirror`: the wet road mirrors what's far off as well. `nobreath`: no steam from the exhaust.
 #[cfg(target_arch = "wasm32")]
 pub fn leaves_out(word: &str) -> bool {
     use wasm_bindgen::prelude::*;
