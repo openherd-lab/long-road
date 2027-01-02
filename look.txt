@@ -1,0 +1,4 @@
+build oneland13
+woods D 0.7 place=side&at=900&car=ironvale
+open A 0.7 place=side&at=1750&car=howl
+track D 0.9 place=side&at=300&car=racer&quality=low
