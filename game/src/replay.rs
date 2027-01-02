@@ -13,8 +13,11 @@ use crate::{
 };
 use ::traffic::Traffic;
 use bevy::prelude::*;
-use car::{Ground, Input, STEP};
+use car::{Input, STEP};
+use stand::stand;
 use std::collections::VecDeque;
+
+mod stand;
 
 pub struct ReplayPlugin;
 
@@ -49,6 +52,8 @@ pub struct Tape {
     marks: VecDeque<Mark>,
     /// What each step since the first mark was driven with, whoever drove.
     pressed: VecDeque<Input>,
+    /// Where the car was after each of them.
+    path: VecDeque<Transform>,
     /// Steps so far.
     now: usize,
     crash: Option<usize>,
@@ -97,14 +102,18 @@ impl Tape {
             if self.marks.len() > 3 {
                 self.marks.pop_front();
                 let first = self.marks[0].step;
-                self.pressed
-                    .drain(..self.pressed.len() - (self.now - first));
+                let old = self.pressed.len() - (self.now - first);
+                self.pressed.drain(..old);
+                self.path.drain(..old);
             }
         }
         let taken = drive.wreck.taken;
         drive.decide(others, road);
         drive.step(others, road);
         self.pressed.push_back(drive.input);
+        let (place, turn) = drive.car.model();
+        self.path
+            .push_back(Transform::from_translation(place).with_rotation(turn));
         self.now += 1;
         let before = self
             .marks
@@ -158,6 +167,16 @@ impl Tape {
         }
     }
 
+    /// The car as it crashed, and everywhere it is while one watches.
+    fn seen(&self) -> Option<(Transform, impl Iterator<Item = Vec3> + Clone)> {
+        let first = self.marks.front()?.step;
+        // After a step, so the crash is one less.
+        let crash = self.crash?.checked_sub(first + 1)?;
+        let shown = self.path.iter().take(crash + AFTER);
+        let shown = shown.skip(crash.saturating_sub(BEFORE));
+        Some((*self.path.get(crash)?, shown.map(|car| car.translation)))
+    }
+
     /// Steps since the crash, while it plays.
     fn since(&self) -> Option<isize> {
         Some(self.playing? as isize - self.crash? as isize)
@@ -207,31 +226,6 @@ fn pace(tape: Res<Tape>, mut time: ResMut<Time<Virtual>>) {
     }
 }
 
-/// Where somebody at the roadside would stand to see it: ahead and to one side, where nothing is in
-/// the way.
-fn stand(car: Transform, road: &TheRoad) -> Vec3 {
-    let forward = car.forward().with_y(0.0).normalize_or(Vec3::NEG_Z);
-    let right = forward.cross(Vec3::Y);
-    let free = |spot: Vec3| {
-        let between = (1..=6).map(|i| spot.lerp(car.translation, i as f32 * 0.1));
-        between
-            .filter(|p| road.solid(*p, 0.35).is_none_or(|hit| hit.1 <= 0.0))
-            .count()
-    };
-    let spots = [(-4.6, 1.6), (4.6, 1.6), (-5.2, -0.5), (5.2, -0.5)].map(|(aside, ahead)| {
-        let spot = car.translation + right * aside + forward * ahead;
-        // Not under a lake.
-        let lake = road.water(spot.x, spot.z).unwrap_or(f32::MIN);
-        spot.with_y(road.at(spot.x, spot.z).height.max(lake) + 1.35)
-    });
-    // The first of the best.
-    spots
-        .into_iter()
-        .rev()
-        .max_by_key(|spot| free(*spot))
-        .unwrap_or(spots[0])
-}
-
 fn film(
     mut commands: Commands,
     tape: Res<Tape>,
@@ -250,14 +244,10 @@ fn film(
     if place.is_none() {
         commands.entity(camera).insert(Fixed);
     }
-    // It stands where the crash will be, which the way it's going tells.
     let pose = drive.pose();
-    let ahead = tape
-        .since()
-        .map_or(0.0, |since| (-since).max(0) as f32 * STEP);
     let from = *place.get_or_insert_with(|| {
-        let there = pose.translation + drive.car.vel * ahead;
-        stand(pose.with_translation(there), &road)
+        tape.seen()
+            .map_or(pose.translation, |(car, path)| stand(car, path, &road))
     });
     *at = Transform::from_translation(from)
         .looking_at(pose.transform_point(Vec3::new(0.0, 0.55, -0.7)), Vec3::Y);
@@ -334,6 +324,10 @@ mod tests {
                 assert!(tape.crash.is_none(), "a scrape isn't worth it");
                 continue;
             }
+            let (crashed, path) = tape.seen().expect("where it was");
+            let spot = stand(crashed, path.clone(), &road);
+            let nearest = path.map(|at| at.distance(spot)).fold(f32::MAX, f32::min);
+            assert!((3.0..9.0).contains(&nearest), "{nearest} m from it");
             tape.rewind(&mut drive, &mut others);
             assert!(tape.plays() && drive.wreck.version() == 0, "whole again");
             tape.end(&mut drive, &mut others, &road);
