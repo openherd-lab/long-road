@@ -271,10 +271,14 @@ pub fn afar(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
 }
 
 fn spread(webp: &[u8], tiles: Tiles, kind: Kind) -> (Image, Vec2) {
-    let (w, h, data) = unpack_small(webp, kind, |w, h| tiles.levels(w, h));
-    let mut image = image(w, h, 1, data, kind, tiles.levels(w, h));
+    let levels = |w, h| tiles.levels(w, h);
+    let mut image = promised(&[webp], kind, levels, false).unwrap_or_else(|| {
+        let (w, h, data) = unpack_small(webp, kind, levels);
+        image(w, h, 1, data, kind, levels(w, h))
+    });
     image.sampler = sampler(false, 1);
-    (image, Vec2::new(w as f32, h as f32))
+    let pixels = Vec2::new(image.width() as f32, image.height() as f32);
+    (image, pixels)
 }
 
 /// Only where there's something in an atlas, for the shadows: its alpha, from the second largest copy.
