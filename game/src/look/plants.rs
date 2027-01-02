@@ -9,10 +9,12 @@ mod lap;
 mod leaves;
 mod mow;
 mod near;
+mod pace;
 mod sprays;
 mod steps;
 
 pub use mow::meadow;
+pub use pace::Pace;
 pub use road::noise::unit;
 
 use self::leaves::{Model, Sheet, boulder, plant_mesh};
