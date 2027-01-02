@@ -1,10 +1,11 @@
 //! One slab of road, land and water, built in small steps so that no frame takes long.
 
 mod fineness;
+mod known;
 mod sheet;
 pub mod side;
 
-use self::{fineness::Fineness, sheet::Sheet};
+use self::{fineness::Fineness, known::Known, sheet::Sheet};
 use super::{
     FOR_PAINT, NOT_MIRRORED,
     ground::{SLAB, Skins, TILE, WIDE, reaches, water},
@@ -43,6 +44,7 @@ pub struct Work {
     pub entities: Vec<Entity>,
     next: usize,
     grid: Sheet,
+    known: Known,
 }
 
 /// What a slab is built from, and where it goes.
@@ -136,6 +138,7 @@ impl Work {
             index,
             next: 0,
             grid: default(),
+            known: default(),
             entities: vec![],
         }
     }
@@ -210,7 +213,7 @@ impl Work {
                         fineness.of(i, j + 1),
                     ],
                 };
-                tile.add_to(&mut self.grid, site.lie, water);
+                tile.add_to(&mut self.grid, (site.lie, &mut self.known), water);
             }
         }
     }
@@ -283,7 +286,7 @@ struct Tile<'a> {
 }
 
 impl Tile<'_> {
-    fn add_to(&self, sheet: &mut Sheet, lie: &mut Lie, water: Option<f32>) {
+    fn add_to(&self, sheet: &mut Sheet, (lie, known): (&mut Lie, &mut Known), water: Option<f32>) {
         let n = self.n;
         let step = TILE / n as f32;
         let first = sheet.positions.len();
@@ -293,10 +296,10 @@ impl Tile<'_> {
                     self.corner.x + a as f32 * step,
                     self.corner.y + b as f32 * step,
                 );
-                let y = self.height_at(a, b, x, z);
+                let y = self.height_at(known, (a, b), x, z);
                 sheet.positions.push(Vec3::new(x, y, z));
-                sheet.normals.push(self.normal(lie, x, z));
-                let on_road = if n == 4 && side::off_road(self.road, x, z) < 9.0 {
+                sheet.normals.push(self.normal((lie, known), x, z));
+                let on_road = if n == 4 && known.side(self.road, x, z) < 9.0 {
                     9.0
                 } else {
                     99.0
@@ -324,17 +327,17 @@ impl Tile<'_> {
     }
 
     /// The land, a little lower where the strip lies over it.
-    fn height(&self, x: f32, z: f32) -> f32 {
-        let y = self.road.height(x, z);
+    fn height(&self, known: &mut Known, x: f32, z: f32) -> f32 {
+        let y = known.height(self.road, x, z);
         if !self.near {
             return y;
         }
-        let side = side::off_road(self.road, x, z);
+        let side = known.side(self.road, x, z);
         y - 1.2 * ((UNDER - side) / 4.0).clamp(0.0, 1.0)
     }
 
     /// The height of corner `a`, `b`. Along a coarser neighbour it lies on its straight edge.
-    fn height_at(&self, a: i32, b: i32, x: f32, z: f32) -> f32 {
+    fn height_at(&self, known: &mut Known, (a, b): (i32, i32), x: f32, z: f32) -> f32 {
         let n = self.n;
         let sides = [
             (a == 0, false),
@@ -347,7 +350,7 @@ impl Tile<'_> {
             .zip(self.beside)
             .find(|&((on_it, _), m)| on_it && m < n);
         let Some(((_, along_x), m)) = edge else {
-            return self.height(x, z);
+            return self.height(known, x, z);
         };
         let wide = TILE / m as f32;
         let (start, at) = if along_x {
@@ -357,11 +360,11 @@ impl Tile<'_> {
         };
         let low = start + ((at - start) / wide).floor() * wide;
         let t = (at - low) / wide;
-        let y = |v: f32| {
+        let mut y = |v: f32| {
             if along_x {
-                self.height(v, z)
+                self.height(known, v, z)
             } else {
-                self.height(x, v)
+                self.height(known, x, v)
             }
         };
         if t == 0.0 {
@@ -371,11 +374,11 @@ impl Tile<'_> {
         }
     }
 
-    fn normal(&self, lie: &mut Lie, x: f32, z: f32) -> Vec3 {
+    fn normal(&self, (lie, known): (&mut Lie, &mut Known), x: f32, z: f32) -> Vec3 {
         let fine = self.near;
         let mut height = |x: f32, z: f32| {
             if fine {
-                self.road.height(x, z)
+                known.height(self.road, x, z)
             } else {
                 lie.height(self.road, x, z)
             }
