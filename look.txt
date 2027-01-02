@@ -1,0 +1,5 @@
+build ravenboth1
+a700 at=700&quality=normal
+b700 at=700&quality=normal&try=unsqueezed
+a1750 at=1750&quality=normal&try=beside,branches0&cam=0,1.6,0,-40,8
+b1750 at=1750&quality=normal&try=beside,branches0,unsqueezed&cam=0,1.6,0,-40,8
