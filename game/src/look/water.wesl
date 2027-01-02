@@ -1,5 +1,6 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
 import long_detour::look::light::{SUN, PI, left, cloud, lightning, windows, night, sun_light, exposed, horizon, haze, hash, noise, sky_light, weather};
+import long_detour::look::sums::{halfway, power};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -18,7 +19,7 @@ fn slope(p: vec2<f32>) -> vec2<f32> {
 }
 
 fn sky(d: vec3<f32>) -> vec3<f32> {
-    let t = 1.0 - pow(max(asin(d.y), 0.0) / 1.5707963, 1.0 / 1.4);
+    let t = 1.0 - power(asin(clamp(d.y, 0.0, 1.0)) / 1.5707963, 1.0 / 1.4);
     let v = min(textureSampleLevel(photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / 6.2831853 + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb, vec3<f32>(0.93));
     let fair = v / (1.0 - v) * left() * (1.0 - cloud()) + horizon(vec3<f32>(-d.x, d.y, -d.z)) * cloud();
     return mix(fair, horizon(d), exp(-d.y * 9.0) * 0.6);
@@ -92,7 +93,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var R = reflect(-V, n);
     R.y = abs(R.y) + 0.004;
     R = normalize(R);
-    let F = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
+    let F = 0.02 + 0.98 * power(1.0 - max(dot(n, V), 0.0), 5.0);
     let stands = shore(in.world_position.xyz, w * gust, dist);
     let hidden = clamp(stands.a, 0.0, 1.0);
     var c = mix(vec3<f32>(0.018, 0.032, 0.036) * left(), sky(R) * (1.0 - hidden), clamp(F, 0.0, 1.0));
@@ -102,7 +103,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         c += mix(vec3<f32>(1.5, 0.72, 0.22), vec3<f32>(1.3, 1.0, 0.62), window.z) * window.x * F * 0.35 * smoothstep(0.10, 0.0, V.y) * (0.5 + 0.5 * step(0.45, hash(floor(p * 0.9))));
     }
     // Glitter: ripples too small to draw tilt the sun into view.
-    let H = normalize(V + SUN);
+    let H = halfway(V, SUN);
     let spread = 0.0022 + 0.004 * gust;
     let tilt = length(H.xz / H.y - vec2<f32>(-w.x, -w.y) * -0.5 * gust);
     let sparkle = 0.35 + 1.5 * step(0.72, hash(floor(p * 2.2) + floor(t * 7.0)));
