@@ -28,6 +28,8 @@ const queue = new Set();
 let running = 0;
 /** How many a picture is waiting for. */
 let missing = 0;
+/** Whether any has been waited for yet: before, the game hasn't drawn a thing. */
+let wanted = false;
 let loading = true;
 /** What the game gives the graphics card its work through. */
 let card = null;
@@ -53,6 +55,7 @@ const fill = () => {
 const need = later => {
   if (later.needed) return;
   later.needed = true;
+  wanted = true;
   missing += 1;
   later.done.finally(() => { missing -= 1; });
   if (!later.start) return;
@@ -155,14 +158,20 @@ window.cancelAnimationFrame = number => {
   numbers.delete(number);
 };
 
-/** When `pictures` in a row lacked nothing, or after so long that something is wrong. */
-const complete = pictures => {
+/**
+ * When nothing was missing for so many milliseconds, and some frames in a row, or after so long that something is
+ * wrong. Frames alone won't do: a browser without the screen's limit went through a dozen before the game had
+ * asked for its first shader, and then the picture stayed empty.
+ */
+const complete = (calm, frames = 12) => {
   const end = performance.now() + 60_000;
-  let calm = 0;
+  let [since, count] = [performance.now(), 0];
   return new Promise(done => {
     next(function look() {
-      calm = missing ? 0 : calm + 1;
-      if (calm < pictures && performance.now() < end) return void next(look);
+      const now = performance.now();
+      if (missing || !wanted) [since, count] = [now, 0];
+      count += 1;
+      if ((count <= frames || now - since < calm) && now < end) return void next(look);
       done();
     });
   });
@@ -170,7 +179,7 @@ const complete = pictures => {
 
 /** When the picture lacks nothing, and the road may show. */
 export async function settled() {
-  await complete(12);
+  await complete(200);
   loading = hurries = false;
   fill();
 }
@@ -184,7 +193,7 @@ window.addEventListener('long-detour-quality', async () => {
   hurries = true;
   fine = false;
   for (const later of [...urgent]) go(later);
-  await complete(60);
+  await complete(1000, 60);
   if (mine !== switches) return;
   hurries = false;
   fill();

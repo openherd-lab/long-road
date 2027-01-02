@@ -29,12 +29,18 @@ const ask = (...names) => names.map(label => device.createRenderPipeline({ label
 const names = () => given.map(one => one.name);
 
 test('all at once behind the loading page, then one at a time, the needed ones first', async () => {
+  // However many frames go by: the game hasn't asked for anything yet.
+  let shows = false;
+  const ready = settled().then(() => { shows = true; });
+  await new Promise(done => setTimeout(done, 400));
+  assert.ok(!shows);
+
   const first = ask('a', 'b', 'c', 'd');
   assert.deepEqual(names(), []);
   for (const one of first) pass.setPipeline(one);
   assert.deepEqual(names(), ['a', 'b', 'c', 'd']);
   for (const one of given.splice(0)) one.done();
-  await settled();
+  await ready;
 
   ask('later 1', 'later 2');
   assert.deepEqual(names(), ['later 1']);
