@@ -1,0 +1,6 @@
+build lap92c
+howl at=60
+racer place=track&car=racer&at=60
+iron at=3700&car=ironvale
+low at=60&car=howl&quality=low
+beside at=60&car=ironvale&cam=-2.6,1.2,-0.6,-100,-8&try=beside
