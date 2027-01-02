@@ -311,10 +311,8 @@ fn build(
         let near = |index: i32| ((index - here).abs() as f32) * SLAB < AT_ONCE;
         let hurries = first
             && (!track || wanted(z, behind).any(|i| near(i) && !slabs.built.contains_key(&i)));
-        if !hurries {
-            if begun.elapsed() >= spends {
-                break;
-            }
+        if !hurries && begun.elapsed() >= spends {
+            break;
         }
     }
     let last = (-(z + behind + SLAB * 2.0) / SLAB).floor() as i32;
