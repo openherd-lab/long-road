@@ -2,6 +2,9 @@
 //! yours is above, draws what stands there into an image, and `water.wesl` and `ground.wesl` look it
 //! up. After Bevy's example `mirror`. Only while there's water in view or the road is wet.
 
+mod near;
+
+use self::near::only_what_is_near;
 use super::{
     Lit, Weather,
     ground::{GroundMaterial, Skins, WaterMaterial},
@@ -18,8 +21,7 @@ use crate::{
 use bevy::{
     camera::{
         CameraUpdateSystems, Exposure, Hdr, RenderTarget,
-        primitives::Aabb,
-        visibility::{NoFrustumCulling, RenderLayers, VisibilitySystems, VisibleEntities},
+        visibility::{RenderLayers, VisibilitySystems},
     },
     core_pipeline::{
         core_3d::OnePass,
@@ -36,6 +38,9 @@ pub const NOT_MIRRORED: usize = 1;
 
 /// What stands further off than so many metres is a line in the wet road, and the haze has it.
 const ROAD_SEES: f32 = 260.0;
+
+/// How wet the road is when it begins to mirror, and when it does so fully. Drier, one hardly sees it.
+const MIRRORS: (f32, f32) = (0.25, 0.35);
 
 /// So many seconds until the wet road mirrors all it can.
 const COMES_UP: f32 = 1.5;
@@ -255,7 +260,7 @@ fn look_at_the_road(
     main: Single<&GlobalTransform, With<MainCamera>>,
     mut mirror: ResMut<Mirror>,
 ) {
-    if weather.wet < 0.05
+    if weather.wet < MIRRORS.0
         || quality.at(drive.grey()).mirror == 0.0
         || mirror.off
         || mirror.rehearses > 0
@@ -268,7 +273,10 @@ fn look_at_the_road(
         up,
         height: up.dot(from.pos),
         road: true,
-        faint: 1.0 - mirror.up,
+        faint: 1.0
+            - mirror
+                .up
+                .min(f32::inverse_lerp(MIRRORS.0, MIRRORS.1, weather.wet)),
     };
     if main.translation().dot(up) > plane.height + 0.05 {
         mirror.plane = Some(plane);
@@ -324,34 +332,6 @@ fn above(world: Mat4, Plane { up, height, .. }: &Plane) -> Vec4 {
     world.transpose() * up.extend(-(height + 0.01))
 }
 
-/// Bevy doesn't look at how far a camera sees when it chooses what to draw. At the start of the race track
-/// 147 of 178 things in the road's mirror, and seven of ten triangles, were too far off to matter.
-fn only_what_is_near(
-    mirror: Res<Mirror>,
-    below: Single<(&GlobalTransform, &mut VisibleEntities), With<MirrorCamera>>,
-    things: Query<(&Aabb, &GlobalTransform), Without<NoFrustumCulling>>,
-) {
-    if !mirror.plane.is_some_and(|plane| plane.road) {
-        return;
-    }
-    let (eye, mut seen) = below.into_inner();
-    let eye = eye.translation();
-    for kind in seen.entities.values_mut() {
-        kind.retain(|&thing| {
-            things
-                .get(thing)
-                .map_or(true, |(aabb, at)| away(eye, aabb, at) < ROAD_SEES)
-        });
-    }
-}
-
-/// Metres from `eye` to the nearest spot of this box.
-fn away(eye: Vec3, aabb: &Aabb, at: &GlobalTransform) -> f32 {
-    let inside = at.affine().inverse().transform_point3(eye);
-    let nearest = inside.clamp(aabb.min().into(), aabb.max().into());
-    at.transform_point(nearest).distance(eye)
-}
-
 /// A second shadow map would draw everything near twice. Without it, `sunshine` in light.wesl takes
 /// the shade that was worked out beforehand.
 fn without_shadow_map(below: Single<Entity, With<MirrorCamera>>, mut suns: Query<&mut Cascades>) {
@@ -365,15 +345,6 @@ fn without_shadow_map(below: Single<Entity, With<MirrorCamera>>, mut suns: Query
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_long_thing_is_as_near_as_its_nearest_end() {
-        let stand = Aabb::from_min_max(Vec3::new(-5.0, 0.0, -60.0), Vec3::new(5.0, 12.0, 60.0));
-        let at = Transform::from_xyz(0.0, 0.0, -300.0).with_scale(Vec3::splat(2.0));
-        let eye = Vec3::new(0.0, 1.0, 0.0);
-        assert!((away(eye, &stand, &at.into()) - 180.0).abs() < 1e-3);
-        assert_eq!(away(Vec3::new(1.0, 2.0, -250.0), &stand, &at.into()), 0.0);
-    }
 
     #[test]
     fn the_mirror_shows_a_thing_where_the_eye_sees_its_place_in_the_water() {

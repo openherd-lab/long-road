@@ -28,6 +28,10 @@ const JUMP: f32 = 200.0;
 const AT_ONCE: f32 = 800.0;
 /// From the long road one sees less of it, as there's a wood between.
 const FROM_LONG: f32 = 0.6;
+/// On the side road there's a dense one on both sides until here, metres along. Nobody sees through it
+/// what's built beside the track, but for the nearest. It's another 300 m until the stand comes in sight.
+const WOOD_ENDS: f32 = 1400.0;
+const THROUGH_WOOD: f32 = 500.0;
 /// They stay a bit longer than they'd come, or somebody who turns round just there would wait for them
 /// again and again.
 const STAYS: f32 = 150.0;
@@ -50,6 +54,8 @@ pub struct Pieces {
 struct Piece {
     middle: Vec2,
     seen: f32,
+    /// The wood hides it, but from near.
+    low: bool,
     there: bool,
 }
 
@@ -60,6 +66,8 @@ pub struct Eye {
     at: Vec2,
     /// How much of the usual distance they're seen from.
     share: f32,
+    /// Whether it's between the trees of the side road.
+    in_wood: bool,
     /// Nothing further off than that.
     reach: f32,
 }
@@ -70,6 +78,7 @@ impl Eye {
         Self {
             at: (camera.translation - road.began(drive.s)).xz(),
             share: if on_long { FROM_LONG } else { 1.0 },
+            in_wood: drive.way == Way::Side && drive.along < WOOD_ENDS,
             reach: f32::INFINITY,
         }
     }
@@ -83,21 +92,40 @@ impl Eye {
     }
 }
 
+impl Piece {
+    /// From how far off it's there for this one.
+    fn seen_by(&self, eye: Eye) -> f32 {
+        let wood = if self.low && eye.in_wood {
+            THROUGH_WOOD
+        } else {
+            f32::INFINITY
+        };
+        (self.seen * eye.share).min(wood)
+    }
+}
+
 impl Pieces {
     /// Its number is how many were there before.
     pub fn add(&mut self, middle: Vec2, seen: f32) {
         self.all.push(Piece {
             middle,
             seen,
+            low: false,
             there: false,
         });
+    }
+
+    /// The same, for what a wood hides.
+    pub fn add_low(&mut self, middle: Vec2, seen: f32) {
+        self.add(middle, seen);
+        self.all.last_mut().unwrap().low = true;
     }
 
     /// The nearest that's missing. It's there from now on.
     pub fn next(&mut self, eye: Eye) -> Option<usize> {
         let missing = self.all.iter().enumerate().filter(|(_, one)| !one.there);
         let near = missing
-            .map(|(i, one)| (i, one.middle.distance(eye.at), one.seen * eye.share))
+            .map(|(i, one)| (i, one.middle.distance(eye.at), one.seen_by(eye)))
             .filter(|(_, far, seen)| *far < seen.min(eye.reach));
         let (i, ..) = near.min_by(|a, b| a.1.total_cmp(&b.1))?;
         self.all[i].there = true;
@@ -108,7 +136,7 @@ impl Pieces {
     pub fn left(&mut self, eye: Eye) -> Vec<usize> {
         let mut left = vec![];
         for (i, one) in self.all.iter_mut().enumerate() {
-            if one.there && one.middle.distance(eye.at) > one.seen * eye.share + STAYS {
+            if one.there && one.middle.distance(eye.at) > one.seen_by(eye) + STAYS {
                 one.there = false;
                 left.push(i);
             }
@@ -163,7 +191,11 @@ pub fn plan(
         } else {
             seen
         };
-        pieces.add((track.lies * middle).xz(), seen);
+        let middle = (track.lies * middle).xz();
+        match &part {
+            Part::Built(which) if *which != place::Which::Balloons => pieces.add_low(middle, seen),
+            _ => pieces.add(middle, seen),
+        }
         parts.push((part, vec![]));
     };
     for from in ground::strips(lap) {
@@ -272,6 +304,7 @@ mod tests {
         let eye = |x: f32, share: f32| Eye {
             at: Vec2::new(x, 0.0),
             share,
+            in_wood: false,
             reach: f32::INFINITY,
         };
         let here = eye(210.0, 1.0);
@@ -288,5 +321,26 @@ mod tests {
         assert_eq!(pieces.next(eye(200.0, 0.1)), Some(2));
         assert_eq!(pieces.next(eye(200.0, 0.1)), None);
         assert!(pieces.hurries(eye(1900.0, 1.0)));
+    }
+    #[test]
+    fn a_wood_hides_what_is_low() {
+        let mut pieces = Pieces::default();
+        pieces.add_low(Vec2::X * 400.0, 1500.0);
+        pieces.add_low(Vec2::X * 600.0, 1500.0);
+        pieces.add(Vec2::X * 1000.0, 1500.0);
+        let eye = |in_wood| Eye {
+            at: Vec2::ZERO,
+            share: 1.0,
+            in_wood,
+            reach: f32::INFINITY,
+        };
+        let mut came =
+            |in_wood| std::iter::from_fn(|| pieces.next(eye(in_wood))).collect::<Vec<_>>();
+        assert_eq!(came(true), [0, 2]);
+        assert_eq!(came(false), [1]);
+        // Turning round, those nearby stay a bit longer.
+        assert!(pieces.left(eye(true)).is_empty());
+        pieces.all[1].middle *= 1.2;
+        assert_eq!(pieces.left(eye(true)), [1]);
     }
 }
