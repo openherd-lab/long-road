@@ -4,6 +4,7 @@
 import long_detour::look::skins::{WORN, Skin, skin, blend, noise};
 import long_detour::look::light::{hash, horizon, wet};
 import bevy_pbr::render::mesh_view_bindings::{light_probes, environment_map_sampler};
+import long_detour::look::sums::{power, squared};
 @if(ENVIRONMENT_MAP && MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_maps;
 @if(ENVIRONMENT_MAP && !MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_map;
 
@@ -26,7 +27,7 @@ fn clouds(d: vec3<f32>, rough: f32) -> vec3<f32> {
     // Looked down into, water shows more of the clouds' light and dark than there is: under an even sky a
     // ring has nothing to bend. Not seen flat, where it would only dazzle.
     let bright = clamp(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) / 1.3, 0.45, 2.0);
-    let more = pow(bright, 2.7 * smoothstep(0.12, 0.45, d.y));
+    let more = power(bright, 2.7 * smoothstep(0.12, 0.45, d.y));
     return c * more * grey * light_probes.intensity_for_view / 800.0;
 }
 @if(!ENVIRONMENT_MAP)
@@ -66,9 +67,9 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
 }
 
 /// Short, in soft patches from deep green to dry yellow a step or two wide, with the broad bands a mower
-/// leaves. From afar paler. `wide`: metres of ground in a pixel, the way it has most of them. On a bank that
+/// leaves. From afar paler. `c` and `high`: the photograph of grass, and how high it stands there. `wide`: metres of ground in a pixel, the way it has most of them. On a bank that
 /// faces us that's little even far off, and one sees its tufts; flat land runs together.
-fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32, wide: f32) -> vec3<f32> {
+fn mown(c: vec3<f32>, high: f32, p: vec2<f32>, medium: f32, dist: f32, wide: f32) -> vec3<f32> {
     let band = smoothstep(0.35, 0.65, noise(vec2<f32>(p.x * 0.33 + p.y * 0.05, p.y * 0.02) + 3.0));
     // Single bunches of blades, until they'd be finer than a pixel.
     let near = 1.0 - smoothstep(0.07, 0.20, wide);
@@ -76,13 +77,16 @@ fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32, wide: f32) -> vec3<f
     // Their dark feet and bright tips, and finer ones between them. Blades near us have their own.
     let fine = 1.0 - smoothstep(0.15, 0.40, wide);
     let tufts = ((bunch - 0.5) * 0.8 * near + (noise(p * 2.1 + 3.0) - 0.5) * 0.7 * fine) * smoothstep(14.0, 28.0, dist);
+    // The photograph's own blades: dark between them, pale where they stand up. 0.41 is its mean, so the turf is
+    // as light as before. It's filtered as it's read: the blades fade by themselves as they get small.
+    let blades = clamp((high - 0.41) * mix(4.0, 7.0, smoothstep(6.0, 20.0, dist)), -0.7, 0.9);
     let patchy = noise(p * 0.42 + 17.0) * 0.45 + noise(p * 1.15 + 5.0) * 0.27 + bunch * 0.16 * near + medium * 0.12 + 0.08 * (1.0 - near);
     // From afar the patches run together, or a bank looks like a cow's hide: what's left are broad, soft ones.
     let broad = 0.22 + 0.55 * (noise(p * 0.06 + 51.0) - 0.5);
     let dry = mix(smoothstep(0.46, 0.74, patchy), broad, 0.75 * smoothstep(20.0, 55.0, dist));
     let grass = mix(vec3<f32>(0.010, 0.040, 0.003), vec3<f32>(0.082, 0.084, 0.018), dry);
     // Seen flat, one looks at the blades' pale tips.
-    return mix(c * 0.54, grass, 0.9) * (1.0 + tufts) * mix(0.9, 1.1, band) * mix(1.0, 1.9, smoothstep(12.0, 80.0, dist));
+    return mix(c * 0.54, grass, 0.9) * (1.0 + tufts + blades) * mix(0.9, 1.1, band) * mix(1.0, 1.9, smoothstep(12.0, 80.0, dist));
 }
 
 /// How near the water is to standing on it, 0 to 1: flat hollows with ragged edges, drawn out along the track.
@@ -90,7 +94,7 @@ fn standing(t: Track, s: f32) -> f32 {
     let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.30 + noise(vec2<f32>(t.lat * 0.60, s * 0.15) + 40.0) * 0.44
         + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.26;
     // Most of it where the cars have pressed the road down.
-    let worn = 0.07 * exp(-pow((t.lat - 1.2 + 3.0 * (noise(vec2<f32>(7.0, s * 0.02)) - 0.5)) / 1.6, 2.0));
+    let worn = 0.07 * exp(-squared((t.lat - 1.2 + 3.0 * (noise(vec2<f32>(7.0, s * 0.02)) - 0.5)) / 1.6));
     // Apart from each other, with the road dark between them.
     return 0.5 + (wide - 0.5) * 1.5 + worn - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0) - jointed(s);
 }
@@ -160,7 +164,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     let soft = fine.x * 0.7 + 0.004;
     // Rubber where everybody drives: across to the inside of each bend.
     let ideal = clamp(t.bend * 90.0, -1.0, 1.0) * (t.half - 2.2);
-    a.c *= 1.0 - 0.22 * exp(-pow((t.lat - ideal) / 2.0, 2.0));
+    a.c *= 1.0 - 0.22 * exp(-squared((t.lat - ideal) / 2.0));
     let rubber = skidded(t.lat, s, ideal, soft);
     a.c *= 1.0 - 0.8 * rubber;
     a.n *= 1.0 - 0.6 * rubber;
@@ -176,7 +180,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
         let white = abs(fract((square.x + square.y) * 0.5) * 2.0);
         // Every car crosses it: blotches of dirt, and a little soot drawn out along the way where they drive.
         let blotch = noise(vec2<f32>(t.lat, s) * 7.0 + 70.0) * 0.6 + noise(vec2<f32>(t.lat * 23.0, s * 9.0)) * 0.4;
-        let driven = exp(-pow((abs(t.lat - ideal) - 0.8) / 0.5, 2.0)) * noise(vec2<f32>(t.lat * 11.0, s * 0.7));
+        let driven = exp(-squared((abs(t.lat - ideal) - 0.8) / 0.5)) * noise(vec2<f32>(t.lat * 11.0, s * 0.7));
         let soot = smoothstep(0.45, 0.75, blotch) * 0.6 + driven * 0.7;
         paint = mix(0.95, worn, 0.35) * (1.0 - 0.35 * rubber);
         colour = mix(vec3<f32>(0.015), vec3<f32>(1.15, 1.12, 1.05) * mix(1.0, 0.45, min(soot, 1.0)), step(0.5, white));

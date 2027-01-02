@@ -36,7 +36,7 @@ fn vertex(v: Vertex) -> Streak {
     // What the eye sees in a moment.
     let streak = (fall - now.going.xyz) * MOMENT;
     // A drop gives the same light however far it gets in that moment: a longer streak is fainter.
-    let spread = sqrt(length(fall) * MOMENT / length(streak));
+    let spread = sqrt(length(fall) * MOMENT / max(length(streak), 0.0001));
     let to_eye = view.world_position - middle;
     let dist = length(to_eye);
     let side = normalize(cross(streak, to_eye) + vec3<f32>(0.0001, 0.0, 0.0));
