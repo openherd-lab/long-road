@@ -8,7 +8,7 @@ pub mod side;
 use self::{fineness::Fineness, known::Known, sheet::Sheet};
 use super::{
     FOR_PAINT, NOT_MIRRORED,
-    ground::{Beyond, SLAB, Skins, TILE, WIDE, reaches, water},
+    ground::{SLAB, Skins, TILE, WIDE, reaches, water},
     lie::{COARSE, Corners, Lie},
 };
 use bevy::{
@@ -74,12 +74,7 @@ impl Site<'_, '_, '_> {
     fn spawn(&mut self, sheet: Sheet, x: f32, z: f32) -> Entity {
         let piece = self.piece(sheet, x, z);
         let land = MeshMaterial3d(self.skins.land.clone());
-        let mut land = self.commands.spawn((piece, land, NotShadowCaster));
-        // Further out the hills begin, which one does see.
-        if x > 0.0 && x < WIDE * 0.5 {
-            land.insert(Beyond);
-        }
-        land.id()
+        self.commands.spawn((piece, land, NotShadowCaster)).id()
     }
 
     /// Twice: for your eyes, and for what your car's paint mirrors. And each from near and from afar.
