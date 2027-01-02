@@ -149,6 +149,8 @@ pub struct Building {
     rows: Vec<Row>,
     /// Which row, which of its pieces and where: the last comes first.
     todo: Vec<(usize, u32, f32)>,
+    /// The row that's being put up.
+    row: Option<usize>,
     origin: Vec3,
     shape: Shape,
 }
@@ -191,6 +193,7 @@ impl Building {
             which,
             rows,
             todo,
+            row: None,
             origin,
             shape: Shape::default(),
         }
@@ -208,11 +211,17 @@ impl Building {
         self.todo.is_empty()
     }
 
-    fn put(&mut self, stock: &mut Stock, road: &Road, (row, number, s): (usize, u32, f32)) {
-        let row = &self.rows[row];
+    fn put(&mut self, stock: &mut Stock, road: &Road, (at, number, s): (usize, u32, f32)) {
+        let row = &self.rows[at];
         let long = (row.to - row.from).max(1.0);
         let lateral = |z: f32| row.lateral + (row.end - row.lateral) * (s + z - row.from) / long;
         let piece = row.piece(number, &stock.models);
+        if self.row != Some(at) {
+            // Room for the whole row at once: growing bit by bit means copying all of it again and again.
+            let more = self.todo.iter().rev().take_while(|next| next.0 == at);
+            self.shape.reserve(&piece, more.count() + 1);
+            self.row = Some(at);
+        }
         self.shape.put(&piece, road, s, lateral, self.origin);
         let beside = self
             .rows

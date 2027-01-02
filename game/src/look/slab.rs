@@ -27,6 +27,9 @@ const ACROSS: [f32; 31] = [
 const ALONG: f32 = 2.0;
 /// Further off than this a strip has fewer points.
 const NEAR: f32 = 500.0;
+/// Nobody on the long road has land further off than this. On the race track it would be what lies
+/// beyond that road, behind two woods.
+const SEEN: f32 = 1800.0;
 /// The grid dips under the strip up to here.
 const UNDER: f32 = 14.0;
 
@@ -72,7 +75,13 @@ impl Site<'_, '_, '_> {
     fn spawn(&mut self, sheet: Sheet, x: f32, z: f32) -> Entity {
         let piece = self.piece(sheet, x, z);
         let land = MeshMaterial3d(self.skins.land.clone());
-        self.commands.spawn((piece, land, NotShadowCaster)).id()
+        let seen = VisibilityRange {
+            use_aabb: true,
+            ..VisibilityRange::abrupt(0.0, SEEN)
+        };
+        self.commands
+            .spawn((piece, land, seen, NotShadowCaster))
+            .id()
     }
 
     /// Twice: for your eyes, and for what your car's paint mirrors. And each from near and from afar.
@@ -193,6 +202,7 @@ impl Work {
                     road: site.road,
                     corner: Vec2::new(i as f32 * TILE, j as f32 * TILE),
                     n: fineness.of(i, j),
+                    near: fineness.is_near(i, j),
                     beside: [
                         fineness.of(i - 1, j),
                         fineness.of(i + 1, j),
@@ -261,23 +271,6 @@ fn strip(road: &Road, lie: &mut Lie, water: Option<f32>, (z0, z1): (f32, f32)) -
     strip
 }
 
-impl Sheet {
-    /// Normals and triangles for `rows` + 1 rows of points as in `ACROSS`.
-    fn join_rows(&mut self, rows: usize) {
-        let columns = ACROSS.len();
-        for row in 0..=rows {
-            for column in 0..columns {
-                let at = |r: usize, c: usize| self.positions[r * columns + c];
-                let side = at(row, (column + 1).min(columns - 2).max(1))
-                    - at(row, column.saturating_sub(1).max(1).min(columns - 3));
-                let along = at((row + 1).min(rows), column) - at(row.saturating_sub(1), column);
-                self.normals.push(side.cross(along).normalize_or(Vec3::Y));
-            }
-        }
-        self.join(rows, columns);
-    }
-}
-
 /// One square of the grid.
 struct Tile<'a> {
     road: &'a Road,
@@ -285,6 +278,8 @@ struct Tile<'a> {
     /// How fine it is, and those to the left, to the right, before and behind.
     n: i32,
     beside: [i32; 4],
+    /// Whether a road's strip may lie over it.
+    near: bool,
 }
 
 impl Tile<'_> {
@@ -331,7 +326,7 @@ impl Tile<'_> {
     /// The land, a little lower where the strip lies over it.
     fn height(&self, x: f32, z: f32) -> f32 {
         let y = self.road.height(x, z);
-        if self.n < 4 {
+        if !self.near {
             return y;
         }
         let side = side::off_road(self.road, x, z);
@@ -377,7 +372,7 @@ impl Tile<'_> {
     }
 
     fn normal(&self, lie: &mut Lie, x: f32, z: f32) -> Vec3 {
-        let fine = self.n == 4;
+        let fine = self.near;
         let mut height = |x: f32, z: f32| {
             if fine {
                 self.road.height(x, z)

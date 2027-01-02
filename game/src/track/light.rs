@@ -6,6 +6,7 @@
 
 use super::{pits, place::What, stand};
 use bevy::{math::Vec2, platform::collections::HashMap, prelude::*};
+use std::sync::LazyLock;
 
 /// A box in the cut: metres away from the road, and up. Lets so much light through.
 #[derive(Clone, Copy)]
@@ -63,18 +64,16 @@ fn blockers(what: What) -> Vec<Blocker> {
     }
 }
 
-/// A way to the sky, in the cut, and the whole of it.
-fn ways() -> impl Iterator<Item = Vec3> {
+/// The ways to the sky, in the cut, and the whole of each. Always the same, and asked for by every corner.
+static WAYS: LazyLock<[Vec3; 72]> = LazyLock::new(|| {
     // Each stands for as much of the sky.
-    (0..6).flat_map(|i| {
-        let up = (i as f32 + 0.5) / 6.0;
+    std::array::from_fn(|i| {
+        let up = ((i / 12) as f32 + 0.5) / 6.0;
         let out = (1.0 - up * up).sqrt();
-        (0..12).map(move |k| {
-            let turn = (k as f32 + 0.5) / 12.0 * std::f32::consts::TAU;
-            Vec3::new(out * turn.cos(), up, out * turn.sin())
-        })
+        let turn = ((i % 12) as f32 + 0.5) / 12.0 * std::f32::consts::TAU;
+        Vec3::new(out * turn.cos(), up, out * turn.sin())
     })
-}
+});
 
 impl Blocker {
     /// Whether a line from `at` along `way` goes through it. One that begins inside doesn't count.
@@ -92,20 +91,34 @@ pub struct Cut {
     known: HashMap<[i32; 5], f32>,
 }
 
+/// What stands in a cut, how many tenths of a metre away, and whether that's towards the road.
+type Standing = (What, (i32, bool));
+
 /// Every cut there has been, by what stands in it.
 #[derive(Default)]
-pub struct Cuts(HashMap<String, Cut>);
+pub struct Cuts(Vec<(Vec<Standing>, Cut)>);
 
 impl Cuts {
     /// The one of these rows, each so many metres further from the road than what's asked about.
     pub fn of(&mut self, rows: impl Iterator<Item = (What, f32)>) -> &mut Cut {
         let rows: Vec<_> = rows.collect();
-        let name = rows
+        let name = || {
+            rows.iter().map(|(what, at)| {
+                let tenths = (f64::from(*at) * 10.0).round_ties_even() as i32;
+                (*what, (tenths, at.is_sign_negative()))
+            })
+        };
+        // Mostly it's the one of the piece before.
+        let known = self
+            .0
             .iter()
-            .map(|(what, front)| format!("{what:?} {front:.1} "));
-        self.0
-            .entry(name.collect())
-            .or_insert_with(|| Cut::new(rows.into_iter()))
+            .rposition(|(cut, _)| name().eq(cut.iter().copied()));
+        let i = known.unwrap_or_else(|| {
+            self.0
+                .push((name().collect(), Cut::new(rows.iter().copied())));
+            self.0.len() - 1
+        });
+        &mut self.0[i].1
     }
 }
 
@@ -151,7 +164,7 @@ const BOUNCED: f32 = 0.6;
 
 fn seen(all: &[Blocker], at: Vec2, normal: Vec3) -> f32 {
     let (mut light, mut most) = (0.0, 0.0);
-    for way in ways() {
+    for way in *WAYS {
         // A little from aside too: what looks down gets the light the ground sends back.
         let weight = normal.dot(way).max(0.0) + 0.12;
         let through = all
