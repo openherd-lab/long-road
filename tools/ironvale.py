@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Packs the Ironvale GT 1969 by TimBorozdin (CC-BY 4.0) for the game, as car.py does CarConcept.
 
-    python3 tools/ironvale.py Ironvale_GT_1969_fix1_jpg.glb game/assets/car/ironvale.bin
+    python3 tools/ironvale.py Ironvale_GT_1969_fix1_jpg.glb RAW.bin
+    python3 tools/car_steps.py RAW.bin game/assets/car/ironvale.bin
 
 Its pictures have one even colour for each part, so no pictures are needed: each face takes its
 colour, its roughness and its shade from them, and becomes paint, chrome, glass or matte."""

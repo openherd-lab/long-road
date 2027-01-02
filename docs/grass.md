@@ -14,6 +14,8 @@ Within 30 m of the eye every blade of grass stands by itself; beyond that photog
 - **Distance.** Blades go one at a time, shrinking into the ground, and those that stay get wider. `standing` in the shader and `LEVELS` in Rust have to agree, which a test sees to.
 - **The car** lays them flat, and the faster it went, the longer they take to rise. What stands beside it bows in the air it drags along (`draught` in `blades.wesl`).
 
+**Between the tufts lies a mat** (by mighty-raven-66): last year's stalks, moss and short green (`matted` in `look/meadow.wesl`). The withered grass there was one even tan from above, and with a low sun on it that looked like sand. Now the same photograph is read a second time, turned and half as large, with dark gaps between its stalks, and the wood's moss grows through it in patches. Only up to 26 m away, as further off the tufts hide the ground. On `low` nothing more is read: the one photograph gets its gaps and its green painted on.
+
 **The turf beside the race track has strands of its own** (by mighty-raven-66). `mown` in `look/track.wesl` paints it, and up close it was smooth, as the blades stand there. On `low` there are none, and between them one saw it on `normal` too. Now the height in the photograph of grass, which was read already, makes it dark between the strands and pale on top of them. It's taken from its mean, so that the turf is as light as it was.
 
 **Ferns and tall flowers never hide your car** (by mighty-raven-66). Those between the camera and your car, up to 14 m away, are drawn lower than the line of sight (`below_sight` in `look/scans.wesl`): the camera at a crash and in the slow replay stands no higher than a fern.
