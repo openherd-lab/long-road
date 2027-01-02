@@ -27,3 +27,21 @@ test('the game hears of it once it is dark, and only once', async () => {
   for (let i = 0; i < 3; i++) assert.ok(asks() < 0);
   assert.ok(!shown.has('there'), 'light again');
 });
+
+test('it stays dark until the shaders of the new place are there', async () => {
+  let there;
+  window.longDetourAllAtOnce = () => new Promise(done => { there = done; });
+  jump(1, 1800);
+  let heard = -1;
+  for (let i = 0; heard < 0 && i < 500; i++) {
+    await new Promise(done => setTimeout(done, 10));
+    heard = asks();
+  }
+  assert.equal(heard, 1_001_800);
+  for (let i = 0; i < 9; i++) asks();
+  assert.ok(shown.has('there'), 'dark without them');
+  there();
+  await new Promise(done => setImmediate(done));
+  for (let i = 0; i < 3; i++) asks();
+  assert.ok(!shown.has('there'), 'light with them');
+});

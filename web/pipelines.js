@@ -184,6 +184,19 @@ export async function settled() {
   fill();
 }
 
+/**
+ * For a new place, while the picture is dark: nobody sees it stand still, so the card may meet everything at
+ * once that's drawn there, the mirror's shaders too. Resolves once nothing is missing.
+ */
+window.longDetourAllAtOnce = async () => {
+  if (loading || hurries) return;
+  hurries = true;
+  for (const later of [...urgent]) go(later);
+  await complete(100, 4);
+  hurries = false;
+  fill();
+};
+
 // Another graphics setting needs nearly all shaders anew. One after the other, the road and the car
 // would be missing for seconds. The game asks for them over some frames, so it takes longer to be sure.
 let switches = 0;
