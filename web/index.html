@@ -58,6 +58,11 @@
   <p>Part of the game didn't arrive, though it was asked for several times. What's here is kept, so the next try has less to load.</p>
   <p><button type="button">Try again</button></p>
 </template>
+<template id="lost-card">
+  <h2>The graphics card let go of the game</h2>
+  <p>That happens when its driver is updated or starts anew, or when the computer wakes from sleep. Your best miles and your map are kept.</p>
+  <p><button type="button">Load it again</button></p>
+</template>
 <script src="./words.js"></script>
 <script src="./sound.js"></script>
 <script src="./keep.js"></script>
@@ -73,6 +78,14 @@ const fail = text => {
   loading.classList.remove('done');
   message.textContent = text;
   bar.hidden = true;
+};
+/** The same with a button, which loads the page anew. */
+const offer = template => {
+  fail('');
+  message.append(document.getElementById(template).content);
+  const button = message.querySelector('button');
+  button.onclick = () => location.reload();
+  return button;
 };
 const canvas = document.getElementById('game');
 canvas.addEventListener('contextmenu', event => event.preventDefault());
@@ -100,6 +113,13 @@ if (!window.isSecureContext) {
   try {
     // Only when asked for, and before the game, to hear all it does.
     const asked = new URLSearchParams(location.search);
+    const { whenLost } = await import('./lost.js');
+    whenLost(() => {
+      // Over the menu too, and nothing plays on behind it.
+      loading.style.zIndex = 6;
+      window.longDetourSilence();
+      offer('lost-card').focus();
+    });
     await import('./reuse.js');
     if (asked.has('looks')) window.looks = await (await import('./looks.js')).read(asked.get('looks'));
     const pipelines = !asked.has('plain') && await import('./pipelines.js');
@@ -138,9 +158,7 @@ if (!window.isSecureContext) {
     // Parts of the page itself are fetched too, and then it's the browser that says so.
     const { gaveUp } = await import('./again.js').catch(() => ({ gaveUp: () => true }));
     if (gaveUp() || /dynamically imported module|importing a module script/i.test(error.message)) {
-      fail('');
-      message.append(document.getElementById('broken-off').content);
-      message.querySelector('button').onclick = () => location.reload();
+      offer('broken-off');
     } else {
       fail(`It could not start: ${error.message ?? error}`);
     }
