@@ -25,13 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          for n in 11; do
+          for n in 12; do
             run=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -s success -L 1 -b "build/oneland$n" --json databaseId -q '.[0].databaseId')
             gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-oneland$n" -D "d$n"
           done
-      - run: node web/look.mjs d11 look.txt pictures
+      - run: node web/look.mjs d12 look.txt pictures
       - run: |
-          for n in 11; do echo "BUILD $n"; node web/shares.mjs "$PWD" d$n "place=track&car=racer&at=10" "place=track&car=racer&at=10&try=alone" "place=track&car=racer&at=10&try=allhidden" "place=track&car=racer&at=200" "place=track&car=racer&at=200&try=allhidden"; done
+          for n in 12; do echo "BUILD $n"; node web/shares.mjs "$PWD" d$n "place=track&car=racer&at=10" "place=track&car=racer&at=10&try=alone" "place=track&car=racer&at=10&try=allhidden" "place=track&car=racer&at=200" "place=track&car=racer&at=200&try=allhidden"; done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
