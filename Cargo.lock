@@ -3418,6 +3418,7 @@ dependencies = [
  "car",
  "coach",
  "flashes",
+ "naga",
  "road",
  "robot",
  "sound",
