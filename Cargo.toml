@@ -21,7 +21,7 @@ unpack = { path = "crates/unpack" }
 
 # Our own Bevy, 0.20.1 plus what the road needs. bevy-test's README says how to change it.
 [patch.crates-io]
-bevy = { git = "https://github.com/long-detour/bevy", branch = "lakeside-0.20.1" }
+bevy = { git = "https://github.com/long-detour/bevy", branch = "one-bad-pixel" }
 
 # Our own code builds quickly, everything else runs fast, and target/ stays small.
 [profile.dev]
