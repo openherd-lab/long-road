@@ -1,4 +1,5 @@
 // What lies between the tufts of a meadow: last year's stalks, flat and matted, and short green growing through.
+import long_detour::look::light::wet;
 import long_detour::look::skins::{colours, colours_sampler, Skin, raised, GRASS, LITTER};
 
 /// `land`: the withered grass, as it was photographed from above. From there it's one even tan, and with a low sun on
@@ -34,3 +35,20 @@ fn matted(land: Skin, p: vec2<f32>, px: vec2<f32>, py: vec2<f32>, medium: f32, s
 }
 
 const FAR = 26.0;
+
+/// How dry the meadow is there, 0 to 1: as `meadow` in plants/mow.rs, so that the ground goes with its tufts.
+fn withered(p: vec2<f32>) -> f32 {
+    let wide = sin(p.x * 0.31 + sin(p.y * 0.17) * 1.9) * sin(p.y * 0.23 + sin(p.x * 0.13) * 2.3);
+    let small = sin(p.x * 1.13 + sin(p.y * 0.71) * 1.4) * sin(p.y * 0.97 + cos(p.x * 0.83) * 1.7);
+    return clamp(0.66 + 0.50 * wide + 0.28 * small, 0.0, 1.0);
+}
+
+/// Far off one sees no ground between the blades, only grass: its colours, in the light and dark of `land`.
+/// `thick`: how much of it grows there, less in a wood. `tufts`: their shade and streaks, 0 to 1.
+fn overgrown(c: vec3<f32>, p: vec2<f32>, dist: f32, side: f32, thick: f32, tufts: f32) -> vec3<f32> {
+    let t = thick * max(smoothstep(14.0, 34.0, dist), smoothstep(20.0, 29.0, side)) * smoothstep(5.5, 9.0, side);
+    if (t <= 0.0) { return c; }
+    let grass = mix(vec3<f32>(0.088, 0.118, 0.034), vec3<f32>(0.215, 0.168, 0.070), withered(p) * 0.85) * mix(vec3<f32>(1.0), vec3<f32>(0.68, 0.95, 0.58), wet());
+    let light = clamp(dot(c, vec3<f32>(0.3, 0.6, 0.1)) * 9.0, 0.5, 1.5);
+    return mix(c, grass * (0.45 + 0.55 * light) * (0.45 + 1.1 * tufts), t);
+}
