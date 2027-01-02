@@ -1,0 +1,5 @@
+build lap92b
+right place=track&car=racer&at=300&cam=2.6,1.0,-3.6,140,-10&try=beside
+left place=track&car=racer&at=300&cam=-2.6,1.0,-3.6,-140,-10&try=beside
+behind place=track&car=racer&at=300
+pickup at=300&car=howl&cam=2.6,1.0,-3.6,140,-10&try=beside
