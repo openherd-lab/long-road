@@ -1,7 +1,7 @@
 // node web/lost.test.mjs: what the page does when the graphics card is lost, without a browser.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { whenLost } from './lost.js';
+import { lately, whenLost } from './lost.js';
 
 const soon = () => new Promise(done => setImmediate(done));
 console.error = () => {};
@@ -45,4 +45,17 @@ test('a card that is refused is told too, and the game still hears of it', async
   whenLost(() => { told += 1; }, Adapter);
   await assert.rejects(new Adapter().requestDevice(), /no longer there/);
   assert.equal(told, 1);
+});
+
+test('the page knows for some minutes that the card was lost', async () => {
+  const kept = new Map();
+  globalThis.sessionStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)) };
+  assert.equal(lately(), false);
+  const { lose, Adapter } = cards();
+  whenLost(() => {}, Adapter);
+  await new Adapter().requestDevice();
+  lose[0]({ reason: 'unknown', message: 'gone' });
+  await soon();
+  assert.equal(lately(), true);
+  assert.equal(lately(Date.now() + 200_000), false);
 });

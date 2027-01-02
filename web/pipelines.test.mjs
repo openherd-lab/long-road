@@ -144,6 +144,7 @@ test('what hands on the whole picture is never left out of it', async () => {
   assert.deepEqual(make('finish'), { whole: 'finish' });
   assert.deepEqual(device.createRenderPipeline({ label: 'fxaa', vertex: {} }), { whole: 'fxaa' });
   assert.equal(given.length, before);
-  // A tree has corners, and the sky a depth: those may come a little later.
-  for (const one of [make('tree', { vertex: { buffers: [{}] } }), make('sky', { depthStencil: {} })]) assert.ok(!one.whole);
+  // A tree has corners, the sky a depth, and the glow is laid over the picture: those may come a little later.
+  const glow = [{ blend: {} }, { format: 'rg11b10ufloat' }].map(target => make('glow', { fragment: { targets: [target] } }));
+  for (const one of [...glow, make('tree', { vertex: { buffers: [{}] } }), make('sky', { depthStencil: {} })]) assert.ok(!one.whole);
 });
