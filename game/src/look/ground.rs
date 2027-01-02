@@ -50,6 +50,7 @@ impl Plugin for GroundPlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "skins.wesl");
         load_shader_library!(app, "track.wesl");
+        load_shader_library!(app, "meadow.wesl");
         embedded_asset!(app, "ground.wesl");
         embedded_asset!(app, "water.wesl");
         app.add_plugins((

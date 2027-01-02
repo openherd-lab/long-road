@@ -85,7 +85,7 @@ def chosen(text, on):
 
 def joined(on, clouds):
     whole = ("enable wgpu_binding_array;\n" if clouds == MANY else "") + BEVY + clouds
-    for name in ("light", "skins", "track", "ground"):
+    for name in ("light", "skins", "track", "meadow", "ground"):
         if name == "track" and "TRACK" not in on:
             continue
         text = re.sub(r"//[^\n]*", "", (LOOK / f"{name}.wesl").read_text())
