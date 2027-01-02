@@ -1,5 +1,6 @@
 //! The meshes of plants and rocks.
 
+use super::steps::Steps;
 use bevy::{
     asset::RenderAssetUsages,
     mesh::{Indices, PrimitiveTopology},
@@ -124,19 +125,6 @@ impl Sheet {
     }
 }
 
-struct Reader<'a>(&'a [u8]);
-
-impl Reader<'_> {
-    fn floats<const N: usize>(&mut self) -> [f32; N] {
-        std::array::from_fn(|_| f32::from_le_bytes(self.take()))
-    }
-    fn take<const N: usize>(&mut self) -> [u8; N] {
-        let (a, b) = self.0.split_at(N);
-        self.0 = b;
-        a.try_into().unwrap()
-    }
-}
-
 /// How big a plant's model is.
 pub struct Shape {
     /// Half its width.
@@ -162,7 +150,7 @@ const TRUNK: f32 = 0.03;
 
 /// Leaves and wood in one mesh; wood has no place in the photograph, so its uv is below 0.
 pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
-    let mut r = Reader(bin);
+    let mut r = Steps(bin);
     let [_, wide, tall, middle, crown_wide, crown_tall, _] = r.floats();
     let shape = Shape {
         wide,
@@ -172,9 +160,8 @@ pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
     let mut sheet = Sheet::default();
     for wood in [false, true] {
         let first = sheet.positions.len() as u32;
-        let (vertices, count) = (u32::from_le_bytes(r.take()), u32::from_le_bytes(r.take()));
-        for _ in 0..vertices {
-            let [x, y, z, nx, ny, nz, a, b, c, sway] = r.floats();
+        let (corners, used) = r.part();
+        for [x, y, z, nx, ny, nz, a, b, c, sway] in corners {
             sheet.positions.push([x, y, z]);
             sheet.normals.push([nx, ny, nz]);
             sheet.more.push([sway, 1.0]);
@@ -186,11 +173,9 @@ pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
                 sheet.colours.push([1.0, 1.0, 1.0, c]);
             }
         }
-        for _ in 0..count {
-            sheet
-                .indices
-                .push(first + u16::from_le_bytes(r.take()) as u32);
-        }
+        sheet
+            .indices
+            .extend(used.iter().map(|corner| first + corner));
     }
     let light = sheet.thinned(tree);
     // `?try=twigs`, to compare: from far off it's no simpler than from a little way off.
