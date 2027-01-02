@@ -50,7 +50,7 @@ Growing them needs something that reads the transparency in AVIF pictures. ffmpe
 
 Changed: `tools/ready.py` took three of the firs and one of the bushes, with fewer triangles, made the leaves' pictures smaller, kept the bark's colour in the corners, and took pictures of them for far away.
 
-The firs' boughs are made anew from small copies of the pack's own twigs (`tools/fine.py`), as on trees this tall its twigs were as thick as an arm.
+The firs' boughs are made anew from small copies of the pack's own twigs (`tools/fine.py`), as on trees this tall its twigs were as thick as an arm. After that `tools/combs.py` grew every spray again from the picture's single twig: side twigs next to each other and swept forward, as a spruce has them. Small copies of whole boughs had run into each other, and against the sky that looked like a net.
 
 ## What stands round the race track
 
