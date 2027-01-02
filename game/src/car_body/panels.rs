@@ -29,17 +29,6 @@ pub struct Panel {
 }
 
 impl Panel {
-    /// All of it, in the order the models are packed in.
-    pub fn shapes(&mut self) -> [&mut Shape; 5] {
-        [
-            &mut self.paint,
-            &mut self.matte,
-            &mut self.chrome,
-            &mut self.glass,
-            &mut self.under,
-        ]
-    }
-
     pub fn mirrored(&self) -> Panel {
         let [paint, matte, chrome, glass, under] = [
             &self.paint,
